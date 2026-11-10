@@ -63,10 +63,35 @@ test.describe('Present mode', () => {
 
     const pill = app.page.locator('[data-testid="exit-present"]');
     // EXIT_PILL_IDLE_MS is 1500ms; the class flips first, then opacity fades.
-    await expect(pill).toHaveClass(/opacity-0/, {timeout: 4000});
+    await expect(pill).toHaveClass(/(^|\s)opacity-0(\s|$)/, {timeout: 4000});
 
     await app.page.mouse.move(box!.x + box!.width / 2 + 40, box!.y + 40);
-    await expect(pill).not.toHaveClass(/opacity-0/);
+    await expect(pill).not.toHaveClass(/(^|\s)opacity-0(\s|$)/);
+  });
+
+  test('a faded exit pill still takes the click aimed at it', async ({app}) => {
+    await enterPresent(app);
+    const pill = app.page.locator('[data-testid="exit-present"]');
+    const box = await app.page.locator('[data-testid="canvas-stage"]').boundingBox();
+    await app.page.mouse.move(box!.x + box!.width / 2, box!.y + 20);
+    await expect(pill).toHaveClass(/(^|\s)opacity-0(\s|$)/, {timeout: 4000});
+
+    // Previously the faded pill was pointer-events: none, so a click that
+    // landed before any mousemove hit the stage underneath instead.
+    await pill.click();
+    await expect(pill).not.toBeAttached();
+    await expect(app.page.locator('[data-testid="status-bar"]')).toBeVisible();
+  });
+
+  test('focusing a faded exit pill reveals it', async ({app}) => {
+    await enterPresent(app);
+    const pill = app.page.locator('[data-testid="exit-present"]');
+    const box = await app.page.locator('[data-testid="canvas-stage"]').boundingBox();
+    await app.page.mouse.move(box!.x + box!.width / 2, box!.y + 20);
+    await expect(pill).toHaveClass(/(^|\s)opacity-0(\s|$)/, {timeout: 4000});
+
+    await pill.focus();
+    await expect(pill).not.toHaveClass(/(^|\s)opacity-0(\s|$)/);
   });
 
   test('Escape exits present mode and restores the chrome', async ({app}) => {

@@ -414,9 +414,14 @@ const Previewer = () => {
                 data-canvas-controls
                 data-testid="exit-present"
                 onClick={() => dispatch(setPresenting(false))}
+                // Tabbing to the pill while it is faded brings it back.
+                onFocus={() => setExitPillHidden(false)}
+                // A faded pill stays hit-testable: pointing at it is itself the
+                // mousemove that reveals it, so it can never become a dead zone
+                // that swallows the click meant for it.
                 className={cx(
                   'absolute bottom-[18px] left-1/2 z-20 flex h-[34px] -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-panel px-4 text-[12.5px] font-bold text-fg shadow-elevated transition-opacity duration-300 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
-                  exitPillHidden ? 'pointer-events-none opacity-0' : 'opacity-90 hover:opacity-100'
+                  exitPillHidden ? 'opacity-0' : 'opacity-90 hover:opacity-100'
                 )}
               >
                 <span className="pointer-events-none contents">
