@@ -28,6 +28,7 @@ import {
 } from 'renderer/store/features/renderer';
 import Device from './Device';
 import {framedSize} from './Device/frames';
+import {isDeviceDragHandle} from './canvasDragHandle';
 import {PREVIEW_PINCH_EVENT, type PinchDetail} from './pinch';
 import DevtoolsResizer from './DevtoolsResizer';
 import IndividualLayoutToolbar from './IndividualLayoutToolBar';
@@ -126,6 +127,10 @@ const Previewer = () => {
     deviceId: string | null;
   } | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  // While a drag runs, previews stop taking pointer input: a webview is its
+  // own process, so the moment the cursor crossed one, its moves went to the
+  // guest page and the drag stalled (pointer capture can't reach across).
+  const [dragging, setDragging] = useState<boolean>(false);
   // Live position of the frame being dragged; committed to the store on drop.
   const [dragOverride, setDragOverride] = useState<{id: string; position: CanvasPosition} | null>(
     null
@@ -307,9 +312,10 @@ const Previewer = () => {
     }
     const item = target.closest('[data-canvas-item]');
     if (item !== null) {
-      // Drag a device frame by its label; anything else on the device
-      // (toolbar, webview) belongs to the device itself.
-      if (target.closest('[data-device-label]') === null) {
+      // Drag a device by its label or by the device artwork around the
+      // screen; anything else on the device (toolbar, the screen with its
+      // page and rulers) belongs to the device itself.
+      if (!isDeviceDragHandle(target)) {
         return;
       }
       const deviceId = item.getAttribute('data-canvas-item')!;
@@ -323,6 +329,7 @@ const Previewer = () => {
         deviceId,
       };
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      setDragging(true);
       return;
     }
     dragState.current = {
@@ -333,6 +340,7 @@ const Previewer = () => {
       deviceId: null,
     };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDragging(true);
   };
 
   const onStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -373,6 +381,18 @@ const Previewer = () => {
       setDragOverride(null);
     }
     dragState.current = null;
+    setDragging(false);
+  };
+
+  // A cancelled gesture (window blur, capture lost) drops the drag without
+  // committing a half-way position.
+  const onStagePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragState.current?.pointerId !== e.pointerId) {
+      return;
+    }
+    dragState.current = null;
+    setDragOverride(null);
+    setDragging(false);
   };
 
   return (
@@ -400,12 +420,14 @@ const Previewer = () => {
               'w-full grow',
               isCanvasLayout
                 ? 'canvas-dots relative cursor-grab touch-none overflow-hidden select-none active:cursor-grabbing'
-                : 'overflow-y-auto'
+                : 'overflow-y-auto',
+              {'[&_webview]:pointer-events-none': dragging}
             )}
             style={{height: '100%'}}
             onPointerDown={isCanvasLayout ? onStagePointerDown : undefined}
             onPointerMove={isCanvasLayout ? onStagePointerMove : undefined}
             onPointerUp={isCanvasLayout ? onStagePointerUp : undefined}
+            onPointerCancel={isCanvasLayout ? onStagePointerCancel : undefined}
           >
             {presenting ? (
               <button

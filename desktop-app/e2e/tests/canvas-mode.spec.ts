@@ -214,6 +214,50 @@ test.describe('Canvas mode', () => {
     expect(arranged).toEqual(before);
   });
 
+  test('a device also drags by its frame, but never by its screen', async ({app}) => {
+    await app.dismissModals();
+    await app.page.locator('[data-testid="layout-CANVAS"]').click();
+    await setDeviceFrames(app, true);
+
+    const firstItem = app.page.locator('[data-canvas-item]').first();
+    const deviceId = await firstItem.getAttribute('data-canvas-item');
+    const item = app.page.locator(`[data-canvas-item="${deviceId}"]`);
+    const position = () =>
+      item.evaluate((el) => ({
+        left: (el as HTMLElement).style.left,
+        top: (el as HTMLElement).style.top,
+      }));
+    const drag = async (x: number, y: number) => {
+      await app.page.mouse.move(x, y);
+      await app.page.mouse.down();
+      await app.page.mouse.move(x + 70, y + 40, {steps: 5});
+      await app.page.mouse.up();
+    };
+
+    // A point on the frame, just inside its left edge and beside the screen.
+    const frameBox = (await item.locator('[data-bezel]').boundingBox())!;
+    const screenBox = (await item.locator('[data-scaled-frame]').boundingBox())!;
+    const grab = {x: frameBox.x + 3, y: screenBox.y + screenBox.height / 2};
+    expect(grab.x).toBeLessThan(screenBox.x);
+    const handle = await app.page.evaluate(({x, y}) => {
+      const el = document.elementFromPoint(x, y);
+      return el?.closest('[data-bezel]') !== null && el?.closest('[data-scaled-frame]') === null;
+    }, grab);
+    expect(handle).toBe(true);
+
+    const before = await position();
+    await drag(grab.x, grab.y);
+    const moved = await position();
+    expect(moved).not.toEqual(before);
+
+    // Dragging on the screen interacts with the page instead.
+    await drag(screenBox.x + screenBox.width / 2 + 70, screenBox.y + screenBox.height / 2 + 40);
+    expect(await position()).toEqual(moved);
+
+    await app.page.locator('button[title="Auto-arrange"]').click();
+    expect(await position()).toEqual(before);
+  });
+
   test('present mode hides the chrome and Esc restores it', async ({app, testServerUrl}) => {
     await app.dismissModals();
     await app.navigateTo(`${testServerUrl}/test-page.html`);
