@@ -230,26 +230,43 @@ const DeviceFrame = ({
     >
       {/* The label row is also the canvas drag handle, so it stays in the
           tree even when name and dims are toggled off. */}
+      {/* w-0 + min-w-full: the header fills the preview's width but never
+          widens it, so long device names truncate instead of pushing the
+          column out or wrapping onto a second line. */}
       <div
-        className="flex min-h-[20px] items-baseline gap-2 pb-[2px]"
+        className="flex min-h-[20px] w-0 min-w-full items-baseline gap-2 overflow-hidden pb-[2px]"
         data-device-label={device.name}
       >
-        {showName ? <span className="text-[13px] font-bold">{device.name}</span> : null}
+        {showName ? (
+          <span
+            data-testid="device-name"
+            title={device.name}
+            className="min-w-0 truncate text-[13px] font-bold"
+          >
+            {device.name}
+          </span>
+        ) : null}
         {showDims ? (
-          <span className="font-mono text-[11px] text-muted">
-            {width} × {height}
+          // Dimensions never shrink — a cut-off size is useless; the name
+          // truncates instead.
+          <span className="shrink-0 font-mono text-[11px] whitespace-nowrap text-muted">
+            {width}×{height}
           </span>
         ) : null}
         {simulationName !== undefined ? (
           <span
             data-testid="sim-badge"
-            className="rounded-full bg-accent-soft px-2 py-[2px] text-[10.5px] text-accent capitalize"
+            className="shrink-0 rounded-full bg-accent-soft px-2 py-[2px] text-[10.5px] whitespace-nowrap text-accent capitalize"
           >
             {simulationName}
           </span>
         ) : null}
-        <span className="flex-1" />
-        {navigation.loading ? <Spinner spinnerHeight={20} /> : null}
+        <span className="min-w-0 flex-1" />
+        {navigation.loading ? (
+          <span className="shrink-0 self-center">
+            <Spinner spinnerHeight={20} />
+          </span>
+        ) : null}
         {toolsToggle !== undefined ? (
           <button
             type="button"

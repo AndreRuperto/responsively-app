@@ -98,9 +98,23 @@ test.describe('Device Toolbar', () => {
   test('each device shows its name and dimensions in the header', async ({app}) => {
     await app.dismissModals();
 
-    // Each visible device header shows "<width> × <height>" in mono type.
+    // Each visible device header shows "<width>×<height>" in mono type.
     const labelRow = app.page.locator('[data-device-label]:visible').first();
-    await expect(labelRow.locator('span.font-mono')).toHaveText(/\d+ × \d+/);
+    await expect(labelRow.locator('span.font-mono')).toHaveText(/^\d+×\d+$/);
+
+    // Headers stay on one line and never get wider than their preview, so a
+    // long device name truncates instead of breaking the row layout.
+    const rows = await app.page.$$eval('[data-device-label]', (elements) =>
+      elements.map((row) => ({
+        height: row.getBoundingClientRect().height,
+        width: row.getBoundingClientRect().width,
+        containerWidth: (row.parentElement as HTMLElement).getBoundingClientRect().width,
+      }))
+    );
+    rows.forEach((row) => {
+      expect(row.height).toBeLessThan(30);
+      expect(row.width).toBeLessThanOrEqual(row.containerWidth + 0.5);
+    });
   });
 
   test('refresh view button reloads the individual webview', async ({app}) => {
