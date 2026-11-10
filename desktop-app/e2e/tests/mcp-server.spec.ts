@@ -1,7 +1,7 @@
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import http from 'http';
-import {expect, test} from '../fixtures/electron-app';
+import {expect, mcpAuthHeaders, test} from '../fixtures/electron-app';
 
 const DEFAULT_DEVICE_IDS = ['10008', '10013', '10015'];
 
@@ -20,7 +20,9 @@ type ContentBlock = TextBlock | ImageBlock;
 
 const connectClient = async (mcpPort: number): Promise<Client> => {
   const client = new Client({name: 'responsively-e2e', version: '1.0.0'});
-  const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`));
+  const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`), {
+    requestInit: {headers: mcpAuthHeaders},
+  });
   await client.connect(transport);
   return client;
 };
@@ -250,7 +252,37 @@ test.describe('MCP server', () => {
     const notFound = await fetch(`http://127.0.0.1:${mcpPort}/other`, {method: 'POST'});
     expect(notFound.status).toBe(404);
     // GET without Accept: text/event-stream is rejected by the MCP transport.
-    const badGet = await fetch(`http://127.0.0.1:${mcpPort}/mcp`);
+    const badGet = await fetch(`http://127.0.0.1:${mcpPort}/mcp`, {headers: mcpAuthHeaders});
     expect(badGet.status).toBe(406);
+  });
+
+  test('rejects requests without a valid bearer token', async ({mcpPort}) => {
+    const body = JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'});
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    };
+    const missing = await fetch(`http://127.0.0.1:${mcpPort}/mcp`, {method: 'POST', headers, body});
+    expect(missing.status).toBe(401);
+    const wrong = await fetch(`http://127.0.0.1:${mcpPort}/mcp`, {
+      method: 'POST',
+      headers: {...headers, Authorization: 'Bearer not-the-token-0123456789'},
+      body,
+    });
+    expect(wrong.status).toBe(401);
+  });
+
+  test('rejects browser requests that carry an Origin header', async ({mcpPort}) => {
+    const response = await fetch(`http://127.0.0.1:${mcpPort}/mcp`, {
+      method: 'POST',
+      headers: {
+        ...mcpAuthHeaders,
+        Origin: 'http://localhost:3000',
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'}),
+    });
+    expect(response.status).toBe(403);
   });
 });

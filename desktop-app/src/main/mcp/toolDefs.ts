@@ -1,5 +1,8 @@
 import {z} from 'zod';
 
+/** Each character is three input events in the guest; cap floods. */
+export const MAX_TYPE_TEXT_LENGTH = 10_000;
+
 /**
  * Pure tool metadata (descriptions + zod input shapes) shared by the live
  * server (tools.ts) and the manifest build script that runs OUTSIDE Electron
@@ -63,7 +66,7 @@ export const toolDefs = {
       'the click replicates across all device previews. Use read_page to discover selectors. ' +
       'Returns the URL and title after the click.',
     inputSchema: {
-      selector: z.string().min(1).describe('CSS selector of the element to click'),
+      selector: z.string().min(1).max(2000).describe('CSS selector of the element to click'),
       device: z
         .string()
         .optional()
@@ -77,7 +80,10 @@ export const toolDefs = {
       'first (or uses the currently focused element when no selector is given). Use ' +
       'read_page to discover selectors. Returns the field value plus URL and title after typing.',
     inputSchema: {
-      text: z.string().describe('The text to type'),
+      text: z
+        .string()
+        .max(MAX_TYPE_TEXT_LENGTH)
+        .describe(`The text to type (at most ${MAX_TYPE_TEXT_LENGTH} characters)`),
       selector: z
         .string()
         .optional()

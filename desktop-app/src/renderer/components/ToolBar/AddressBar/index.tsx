@@ -1,6 +1,7 @@
 import {Icon} from '@iconify/react';
 import cx from 'classnames';
 import {IPC_MAIN_CHANNELS, OpenUrlArgs} from 'common/constants';
+import {withDefaultProtocol} from 'common/url';
 import {AuthRequestArgs} from 'main/http-basic-auth';
 import {PermissionRequestArg} from 'main/web-permissions/PermissionsManager';
 import {DragEvent, KeyboardEventHandler, useCallback, useEffect, useRef, useState} from 'react';
@@ -42,51 +43,48 @@ const AddressBar = () => {
   const pageTitle = useSelector(selectPageTitle);
   const dispatch = useDispatch();
 
+  // Mirror external address changes (navigation, Home, MCP) into the field.
+  // Setting the same value is a no-op, so no equality guard is needed.
   useEffect(() => {
-    if (address === typedAddress) {
-      return;
-    }
     setTypedAddress(address);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address]);
 
   const dispatchAddress = useCallback(
     (url?: string) => {
-      let newAddress = url ?? typedAddress;
-      if (newAddress.indexOf('://') === -1) {
-        let protocol = 'https://';
-        if (newAddress.indexOf('localhost') !== -1 || newAddress.indexOf('127.0.0.1') !== -1) {
-          protocol = 'http://';
-        }
-        newAddress = protocol + newAddress;
-      }
+      const newAddress = withDefaultProtocol(url ?? typedAddress);
       if (url && url !== typedAddress) setTypedAddress(url);
       dispatch(setAddress(newAddress));
     },
     [dispatch, typedAddress]
   );
 
+  // dispatchAddress changes on every keystroke; the IPC listeners read the
+  // latest one through a ref so they subscribe exactly once.
+  const dispatchAddressRef = useRef(dispatchAddress);
   useEffect(() => {
-    window.electron.ipcRenderer.on<PermissionRequestArg>(
-      IPC_MAIN_CHANNELS.PERMISSION_REQUEST,
-      (args) => {
-        setPermissionRequest(args);
-      }
-    );
+    dispatchAddressRef.current = dispatchAddress;
+  }, [dispatchAddress]);
 
-    window.electron.ipcRenderer.on<AuthRequestArgs>(IPC_MAIN_CHANNELS.AUTH_REQUEST, (args) => {
-      setAuthRequest(args);
-    });
-    window.electron.ipcRenderer.on<OpenUrlArgs>(IPC_MAIN_CHANNELS.OPEN_URL, (args) => {
-      dispatchAddress(args.url);
-    });
+  useEffect(() => {
+    const unsubscribers = [
+      window.electron.ipcRenderer.on<PermissionRequestArg>(
+        IPC_MAIN_CHANNELS.PERMISSION_REQUEST,
+        (args) => {
+          setPermissionRequest(args);
+        }
+      ),
+      window.electron.ipcRenderer.on<AuthRequestArgs>(IPC_MAIN_CHANNELS.AUTH_REQUEST, (args) => {
+        setAuthRequest(args);
+      }),
+      window.electron.ipcRenderer.on<OpenUrlArgs>(IPC_MAIN_CHANNELS.OPEN_URL, (args) => {
+        dispatchAddressRef.current(args.url);
+      }),
+    ];
 
     return () => {
-      window.electron.ipcRenderer.removeAllListeners(IPC_MAIN_CHANNELS.PERMISSION_REQUEST);
-      window.electron.ipcRenderer.removeAllListeners(IPC_MAIN_CHANNELS.AUTH_REQUEST);
-      window.electron.ipcRenderer.removeAllListeners(IPC_MAIN_CHANNELS.OPEN_URL);
+      unsubscribers.forEach((unsubscribe) => unsubscribe?.());
     };
-  }, [dispatchAddress]);
+  }, []);
 
   const permissionReqClickHandler = (allow: boolean) => {
     if (!permissionRequest) {

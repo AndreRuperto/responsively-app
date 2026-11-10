@@ -24,11 +24,16 @@ interface ToggleableProps {
 export const IconButton = ({
   className,
   isActive,
+  title,
+  'aria-label': ariaLabel,
   children,
   ...props
-}: ToggleableProps & NativeButtonProps) => (
+}: ToggleableProps & {title?: string; 'aria-label'?: string} & NativeButtonProps) => (
   <button
     type="button"
+    title={title}
+    // Icon-only: the title doubles as the accessible name unless one is given.
+    aria-label={ariaLabel ?? title}
     aria-pressed={isActive}
     className={cx(
       'flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg text-[17px] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',

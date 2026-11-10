@@ -22,23 +22,33 @@ Mousetrap.prototype.stopCallback = function stopCallback(
   return defaultStopCallback.call(this, e, element, combo);
 };
 
+/** Binds `accelerator` to publish `eventChannel`; returns the unbinder. */
+export const bindShortcut = (
+  accelerator: string | string[],
+  eventChannel: ShortcutChannel,
+  action?: string | undefined
+): (() => void) => {
+  const callback = (_e: Mousetrap.ExtendedKeyboardEvent, _combo: string) => {
+    keyboardShortcutsPubsub.publish(eventChannel).catch((err) => {
+      console.error('useMousetrapEmitter: callback: error: ', err);
+    });
+  };
+  Mousetrap.bind(accelerator, callback, action);
+
+  return () => {
+    Mousetrap.unbind(accelerator, action);
+  };
+};
+
 const useMousetrapEmitter = (
   accelerator: string | string[],
   eventChannel: ShortcutChannel,
   action?: string | undefined
 ) => {
-  useEffect(() => {
-    const callback = (_e: Mousetrap.ExtendedKeyboardEvent, _combo: string) => {
-      keyboardShortcutsPubsub.publish(eventChannel).catch((err) => {
-        console.error('useMousetrapEmitter: callback: error: ', err);
-      });
-    };
-    Mousetrap.bind(accelerator, callback, action);
-
-    return () => {
-      Mousetrap.unbind(accelerator, action);
-    };
-  }, [accelerator, eventChannel, action]);
+  useEffect(
+    () => bindShortcut(accelerator, eventChannel, action),
+    [accelerator, eventChannel, action]
+  );
 
   return null;
 };

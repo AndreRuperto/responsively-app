@@ -198,6 +198,8 @@ const Previewer = () => {
             individualRotations
           )
         : [],
+    // `devices` is rebuilt (new array identity) every render; deviceIdsKey is
+    // its content key. Depending on `devices` would re-arrange every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       isCanvasLayout,
@@ -413,7 +415,7 @@ const Previewer = () => {
                 data-testid="exit-present"
                 onClick={() => dispatch(setPresenting(false))}
                 className={cx(
-                  'absolute bottom-[18px] left-1/2 z-20 flex h-[34px] -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-panel px-4 text-[12.5px] font-bold text-fg shadow-elevated transition-opacity duration-300 focus:outline-none',
+                  'absolute bottom-[18px] left-1/2 z-20 flex h-[34px] -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-panel px-4 text-[12.5px] font-bold text-fg shadow-elevated transition-opacity duration-300 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                   exitPillHidden ? 'pointer-events-none opacity-0' : 'opacity-90 hover:opacity-100'
                 )}
               >
@@ -458,7 +460,7 @@ const Previewer = () => {
                         type="button"
                         aria-pressed={canvasOptions[item.key]}
                         onClick={() => dispatch(toggleCanvasOption(item.key))}
-                        className="flex w-full items-center gap-2 rounded-[7px] px-[9px] py-[7px] text-[12.5px] text-fg hover:bg-hover focus:outline-none"
+                        className="flex w-full items-center gap-2 rounded-[7px] px-[9px] py-[7px] text-[12.5px] text-fg hover:bg-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                       >
                         <span className="pointer-events-none contents">
                           <Icon
@@ -479,7 +481,7 @@ const Previewer = () => {
                       dispatch(resetCanvasPositions(activeSuite.id));
                       setCanvasPan({x: 0, y: 0});
                     }}
-                    className="h-[26px] rounded-full px-[10px] text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none"
+                    className="h-[26px] rounded-full px-[10px] text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                   >
                     Arrange
                   </button>
@@ -490,7 +492,7 @@ const Previewer = () => {
                       setCanvasPan({x: 0, y: 0});
                       dispatch(setCanvasZoom(0.9));
                     }}
-                    className="h-[26px] rounded-full px-[10px] text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none"
+                    className="h-[26px] rounded-full px-[10px] text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                   >
                     Reset
                   </button>

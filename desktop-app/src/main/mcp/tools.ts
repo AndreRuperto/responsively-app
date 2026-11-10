@@ -38,6 +38,19 @@ const errorResult = (error: unknown) => ({
   isError: true,
 });
 
+type ToolResult = ReturnType<typeof textResult> | ReturnType<typeof errorResult>;
+
+/** Runs a tool body that returns plain data, mapping thrown errors to an MCP error result. */
+const asTool =
+  <A>(run: (args: A) => Promise<unknown>) =>
+  async (args: A): Promise<ToolResult> => {
+    try {
+      return textResult(await run(args));
+    } catch (error) {
+      return errorResult(error);
+    }
+  };
+
 const captureTarget = async (
   target: McpCaptureTargetsResult['targets'][number]
 ): Promise<{content: [TextContent, ImageContent]} | {skip: McpSkippedCapture}> => {
@@ -84,80 +97,59 @@ const captureTarget = async (
 };
 
 export const registerTools = (server: McpServer, getMainWindow: GetMainWindow) => {
-  server.registerTool('get_app_state', toolDefs.get_app_state, async () => {
-    try {
-      const state = await sendBridgeCommand<McpAppState>(getMainWindow, 'get-app-state');
-      return textResult(state);
-    } catch (error) {
-      return errorResult(error);
-    }
-  });
+  server.registerTool(
+    'get_app_state',
+    toolDefs.get_app_state,
+    asTool(() => sendBridgeCommand<McpAppState>(getMainWindow, 'get-app-state'))
+  );
 
-  server.registerTool('navigate', toolDefs.navigate, async ({url}) => {
-    try {
-      const normalizedUrl = normalizeUrl(url);
-      const result = await sendBridgeCommand<McpNavigateResult>(
+  server.registerTool(
+    'navigate',
+    toolDefs.navigate,
+    asTool(({url}: {url: string}) =>
+      sendBridgeCommand<McpNavigateResult>(
         getMainWindow,
         'navigate',
-        {url: normalizedUrl},
+        {url: normalizeUrl(url)},
         NAVIGATE_BRIDGE_TIMEOUT_MS
-      );
-      return textResult(result);
-    } catch (error) {
-      return errorResult(error);
-    }
-  });
+      )
+    )
+  );
 
-  server.registerTool('list_devices', toolDefs.list_devices, async () => {
-    try {
-      const devices = await sendBridgeCommand<McpDeviceInfo[]>(getMainWindow, 'list-devices');
-      return textResult(devices);
-    } catch (error) {
-      return errorResult(error);
-    }
-  });
+  server.registerTool(
+    'list_devices',
+    toolDefs.list_devices,
+    asTool(() => sendBridgeCommand<McpDeviceInfo[]>(getMainWindow, 'list-devices'))
+  );
 
-  server.registerTool('set_active_devices', toolDefs.set_active_devices, async ({devices}) => {
-    try {
-      const result = await sendBridgeCommand<McpSetActiveDevicesResult>(
-        getMainWindow,
-        'set-active-devices',
-        {devices}
-      );
-      return textResult(result);
-    } catch (error) {
-      return errorResult(error);
-    }
-  });
+  server.registerTool(
+    'set_active_devices',
+    toolDefs.set_active_devices,
+    asTool(({devices}: {devices: string[]}) =>
+      sendBridgeCommand<McpSetActiveDevicesResult>(getMainWindow, 'set-active-devices', {
+        devices,
+      })
+    )
+  );
 
-  server.registerTool('read_page', toolDefs.read_page, async ({device}) => {
-    try {
-      return textResult(await readPage(getMainWindow, device));
-    } catch (error) {
-      return errorResult(error);
-    }
-  });
+  server.registerTool(
+    'read_page',
+    toolDefs.read_page,
+    asTool(({device}: {device?: string}) => readPage(getMainWindow, device))
+  );
 
-  server.registerTool('click', toolDefs.click, async ({selector, device}) => {
-    try {
-      return textResult(await clickElement(getMainWindow, selector, device));
-    } catch (error) {
-      return errorResult(error);
-    }
-  });
+  server.registerTool(
+    'click',
+    toolDefs.click,
+    asTool(({selector, device}: {selector: string; device?: string}) =>
+      clickElement(getMainWindow, selector, device)
+    )
+  );
 
   server.registerTool(
     'type_text',
     toolDefs.type_text,
-    async ({text, selector, clear, pressEnter, device}) => {
-      try {
-        return textResult(
-          await typeText(getMainWindow, {text, selector, clear, pressEnter, device})
-        );
-      } catch (error) {
-        return errorResult(error);
-      }
-    }
+    asTool((args: Parameters<typeof typeText>[1]) => typeText(getMainWindow, args))
   );
 
   server.registerTool('screenshot', toolDefs.screenshot, async ({device}) => {

@@ -3,6 +3,7 @@ import path from 'path';
 import {IPC_MAIN_CHANNELS} from '../../common/constants';
 import store, {isRendererStoreKey} from '../../store';
 import log from '../logging';
+import {isSafeExternalUrl} from '../../common/url';
 
 export interface AppMetaResponse {
   appVersion: string;
@@ -11,26 +12,18 @@ export interface AppMetaResponse {
   platform: NodeJS.Platform;
 }
 
-const EXTERNAL_PROTOCOLS = ['http:', 'https:', 'mailto:'];
-
-const isSafeExternalUrl = (url: unknown): url is string => {
-  if (typeof url !== 'string') {
-    return false;
-  }
-  try {
-    return EXTERNAL_PROTOCOLS.includes(new URL(url).protocol);
-  } catch {
-    return false;
-  }
+/** Absolute path of the preload script every preview <webview> must use. */
+export const getWebviewPreloadPath = (): string => {
+  const isBuiltApp = app.isPackaged || process.env.E2E_TEST === 'true';
+  return isBuiltApp
+    ? path.join(__dirname, 'preload-webview.js')
+    : path.join(__dirname, '../../../.erb/dll/preload-webview.js');
 };
 
 export const initAppMetaHandlers = () => {
   ipcMain.handle(IPC_MAIN_CHANNELS.APP_META, async (): Promise<AppMetaResponse> => {
-    const isBuiltApp = app.isPackaged || process.env.E2E_TEST === 'true';
     return {
-      webviewPreloadPath: isBuiltApp
-        ? path.join(__dirname, 'preload-webview.js')
-        : path.join(__dirname, '../../../.erb/dll/preload-webview.js'),
+      webviewPreloadPath: getWebviewPreloadPath(),
       appVersion: app.getVersion(),
       isE2E: process.env.E2E_TEST === 'true',
       platform: process.platform,

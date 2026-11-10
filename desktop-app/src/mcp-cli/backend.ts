@@ -2,6 +2,8 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import {CallToolResultSchema, ErrorCode, McpError} from '@modelcontextprotocol/sdk/types.js';
 import {MCP_SERVER_NAME} from '../common/mcp';
+import {readMcpToken} from '../common/mcp-auth';
+import {userDataDir} from './beacon';
 import {launchApp} from './launch';
 import {log} from './log';
 
@@ -11,6 +13,9 @@ export interface BackendOptions {
   launchTimeoutMs?: number;
   pollIntervalMs?: number;
   launcher?: (port: number) => Promise<void>;
+  /** Returns the app's MCP bearer token; re-read on every connect because a
+   * freshly launched app may create it after the bridge started. */
+  getToken?: () => string | null;
 }
 
 const sleep = (ms: number) =>
@@ -47,6 +52,7 @@ export const createBackend = (options: BackendOptions) => {
     launchTimeoutMs = 60_000,
     pollIntervalMs = 500,
     launcher = launchApp,
+    getToken = () => readMcpToken(userDataDir()),
   } = options;
 
   let cached: Client | null = null;
@@ -56,7 +62,10 @@ export const createBackend = (options: BackendOptions) => {
   // `Accept: application/json, text/event-stream` headers on every POST.
   const connectOnce = async (): Promise<Client | null> => {
     const client = new Client({name: 'responsively-mcp-bridge', version: '0.0.0'});
-    const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`));
+    const token = getToken();
+    const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), {
+      requestInit: token === null ? undefined : {headers: {Authorization: `Bearer ${token}`}},
+    });
     try {
       await withTimeout(client.connect(transport), probeTimeoutMs);
       if (client.getServerVersion()?.name !== MCP_SERVER_NAME) {
@@ -65,8 +74,11 @@ export const createBackend = (options: BackendOptions) => {
         return null;
       }
       return client;
-    } catch {
-      await client.close().catch(() => {});
+    } catch (error) {
+      if (/\b401\b|Unauthorized/i.test(String(error))) {
+        log(`port ${port} rejected the bridge's MCP token — is the app's mcp-token file readable?`);
+      }
+      await client.close().catch(() => undefined);
       return null;
     }
   };
@@ -116,7 +128,7 @@ export const createBackend = (options: BackendOptions) => {
   const invalidate = async (): Promise<void> => {
     const stale = cached;
     cached = null;
-    await stale?.close().catch(() => {});
+    await stale?.close().catch((error) => log('closing stale MCP client failed:', error));
   };
 
   const callTool = async (params: unknown) => {

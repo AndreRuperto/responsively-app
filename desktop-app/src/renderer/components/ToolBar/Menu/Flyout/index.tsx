@@ -1,6 +1,7 @@
 import {Icon} from '@iconify/react';
 import {DOCK_POSITION} from 'common/constants';
-import {ReactNode, useState} from 'react';
+import {ReactNode, useRef, useState} from 'react';
+import useFlyoutFocus from 'renderer/hooks/useFlyoutFocus';
 import {useDispatch, useSelector} from 'react-redux';
 import Modal from 'renderer/components/Modal';
 import Toggle from 'renderer/components/Toggle';
@@ -34,18 +35,33 @@ export const MenuItem = ({icon, iconClassName, label, trailing, onClick}: MenuIt
 );
 
 interface Props {
+  isOpen: boolean;
   closeFlyout: () => void;
 }
 
-const MenuFlyout = ({closeFlyout}: Props) => {
+const MenuFlyout = ({isOpen, closeFlyout}: Props) => {
   const dispatch = useDispatch();
   const dockPosition = useSelector(selectDockPosition);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const {onKeyDown} = useFlyoutFocus({isOpen, onClose: closeFlyout, containerRef: panelRef});
 
   return (
     <>
-      <div className="absolute top-[30px] right-0 z-50 w-[232px] rounded-[10px] border border-line bg-panel p-[6px] text-fg shadow-elevated focus:outline-none">
+      {/* Escape bubbles up from the focusable children; closing on it here is
+          the standard dialog pattern, not an interaction on static content. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-label="Menu"
+        // Escape bubbles up from the focusable children; closing on it here is
+        // the standard dialog pattern, not an interaction on static content.
+
+        onKeyDown={onKeyDown}
+        className="absolute top-[30px] right-0 z-50 w-[232px] rounded-[10px] border border-line bg-panel p-[6px] text-fg shadow-elevated focus:outline-none"
+      >
         <div className="flex items-center justify-between px-[10px] py-2">
           <span className="text-[13.5px]">Dock devtools</span>
           <Toggle

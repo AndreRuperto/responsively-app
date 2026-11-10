@@ -9,3 +9,15 @@ updates:
     directory: "/desktop-app" # Location of package manifests
     schedule:
       interval: "daily"
+  - package-ecosystem: "npm"
+    directory: "/browser-extension"
+    schedule:
+      interval: "daily"
+  - package-ecosystem: "npm"
+    directory: "/responsively-mcp"
+    schedule:
+      interval: "daily"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"

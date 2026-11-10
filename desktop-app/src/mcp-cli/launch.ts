@@ -29,24 +29,30 @@ const MAC_BUNDLE_ID = 'app.responsively';
  * cli.js ships at <resources>/mcp on mac/win, so walking up from __dirname
  * finds the exact install this bridge belongs to — even for relocated apps.
  */
+// Path semantics follow the target platform, not the host running the code
+// (keeps the logic correct — and testable — regardless of where it runs).
+const pathFor = (platform: NodeJS.Platform) => (platform === 'win32' ? path.win32 : path.posix);
+
 const derivedDarwinAppDir = (deps: LaunchDeps): string | null => {
-  const resourcesDir = path.dirname(deps.bridgeDir);
-  const appDir = path.dirname(path.dirname(resourcesDir));
+  const p = pathFor(deps.platform);
+  const resourcesDir = p.dirname(deps.bridgeDir);
+  const appDir = p.dirname(p.dirname(resourcesDir));
   return appDir.endsWith('.app') && deps.existsFn(appDir) ? appDir : null;
 };
 
 const derivedBinary = (deps: LaunchDeps): string | null => {
+  const p = pathFor(deps.platform);
   if (deps.platform === 'darwin') {
     const appDir = derivedDarwinAppDir(deps);
     if (appDir === null) {
       return null;
     }
-    const binary = path.join(appDir, 'Contents', 'MacOS', 'ResponsivelyApp');
+    const binary = p.join(appDir, 'Contents', 'MacOS', 'ResponsivelyApp');
     return deps.existsFn(binary) ? binary : null;
   }
-  const resourcesDir = path.dirname(deps.bridgeDir);
+  const resourcesDir = p.dirname(deps.bridgeDir);
   const binaryName = deps.platform === 'win32' ? 'ResponsivelyApp.exe' : 'responsively';
-  const binary = path.join(path.dirname(resourcesDir), binaryName);
+  const binary = p.join(p.dirname(resourcesDir), binaryName);
   return deps.existsFn(binary) ? binary : null;
 };
 

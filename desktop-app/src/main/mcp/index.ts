@@ -5,6 +5,7 @@ import http from 'http';
 import store from '../../store';
 import log from '../logging';
 import {MCP_SERVER_INFO, MCP_SERVER_INSTRUCTIONS} from '../../common/mcp';
+import {getOrCreateMcpToken, isAuthorizedRequest} from '../../common/mcp-auth';
 import {writeMcpBeacon} from './beacon';
 import {GetMainWindow, initMcpBridge} from './bridge';
 import {registerTools} from './tools';
@@ -14,12 +15,27 @@ let httpServer: http.Server | null = null;
 let activePort: number | null = null;
 let lastError: string | null = null;
 let getMainWindowRef: GetMainWindow | null = null;
+let authToken: string | null = null;
+
+const getAuthToken = (): string => {
+  if (authToken === null) {
+    authToken = getOrCreateMcpToken(app.getPath('userData'));
+  }
+  return authToken;
+};
+
+const reject = (res: http.ServerResponse, status: number, error: string) => {
+  res.writeHead(status, {'Content-Type': 'application/json'});
+  res.end(JSON.stringify({error}));
+};
 
 export interface McpServerStatus {
   enabled: boolean;
   running: boolean;
   port: number;
   endpoint: string;
+  /** Bearer token clients must send; only exposed to the app's own renderer. */
+  token: string;
   error: string | null;
 }
 
@@ -53,19 +69,41 @@ const startServer = (getMainWindow: GetMainWindow): void => {
   }
   const port = resolveMcpPort();
   lastError = null;
+  try {
+    getAuthToken();
+  } catch (error) {
+    // Without a token the server would be either open or unusable — stay off.
+    lastError = `could not create the MCP auth token: ${String(error)}`;
+    log.error('[mcp] ' + lastError);
+    return;
+  }
 
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
       if (url.pathname !== '/mcp') {
-        res.writeHead(404, {'Content-Type': 'application/json'});
-        res.end(JSON.stringify({error: 'Not found — the MCP endpoint is /mcp'}));
+        reject(res, 404, 'Not found — the MCP endpoint is /mcp');
         return;
       }
       // Reject non-loopback Host headers to block DNS-rebinding attacks.
       if (!isAllowedHostHeader(req.headers.host, port)) {
-        res.writeHead(403, {'Content-Type': 'application/json'});
-        res.end(JSON.stringify({error: 'Forbidden'}));
+        reject(res, 403, 'Forbidden');
+        return;
+      }
+      // MCP clients are not browsers. Any request carrying an Origin header
+      // comes from a web page (possibly one being previewed) — refuse it.
+      if (req.headers.origin !== undefined) {
+        reject(res, 403, 'Forbidden: browser requests are not allowed');
+        return;
+      }
+      if (!isAuthorizedRequest(req.headers.authorization, getAuthToken())) {
+        res.setHeader('WWW-Authenticate', 'Bearer realm="responsively-mcp"');
+        reject(
+          res,
+          401,
+          'Unauthorized — send "Authorization: Bearer <token>". The token is shown in the ' +
+            'MCP panel of Responsively App; the npx @responsively/mcp bridge sends it automatically.'
+        );
         return;
       }
       await handleMcpRequest(req, res, getMainWindow);
@@ -121,6 +159,7 @@ export const getMcpServerStatus = (): McpServerStatus => {
     running: httpServer !== null && activePort !== null,
     port,
     endpoint: `http://127.0.0.1:${port}/mcp`,
+    token: getAuthToken(),
     error: lastError,
   };
 };

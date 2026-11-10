@@ -63,6 +63,7 @@ const PillButton = ({
   <button
     type="button"
     title={title}
+    aria-label={title}
     aria-pressed={isActive}
     disabled={disabled}
     onClick={onClick}
@@ -95,7 +96,7 @@ const MoreItem = ({title, icon, checked, disabled = false, onClick}: MoreItemPro
     disabled={disabled}
     onClick={onClick}
     className={cx(
-      'flex w-full items-center gap-2 rounded-[7px] px-[9px] py-[7px] text-[12.5px] whitespace-nowrap text-fg hover:bg-hover focus:outline-none',
+      'flex w-full items-center gap-2 rounded-[7px] px-[9px] py-[7px] text-[12.5px] whitespace-nowrap text-fg hover:bg-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
       {'cursor-not-allowed opacity-40': disabled}
     )}
   >
@@ -256,7 +257,7 @@ const Toolbar = ({
       <Popover
         triggerTitle="More device tools"
         anchor="bottom start"
-        triggerClassName="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg data-open:bg-active focus:outline-none"
+        triggerClassName="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg data-open:bg-active focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         className="w-[216px] p-[5px]"
         trigger={
           <span className="pointer-events-none contents">
@@ -289,7 +290,7 @@ const Toolbar = ({
                     aria-pressed={overlayModeOf(designOverlay) === 'grid'}
                     onClick={() => dispatch(setOverlayMode({resolution, mode: 'grid'}))}
                     className={cx(
-                      'h-[22px] rounded-md border px-[10px] text-[11px] focus:outline-none',
+                      'h-[22px] rounded-md border px-[10px] text-[11px] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                       overlayModeOf(designOverlay) === 'grid'
                         ? 'border-overlay bg-overlay-soft text-overlay'
                         : 'border-line text-muted hover:bg-hover'
@@ -310,7 +311,7 @@ const Toolbar = ({
                       dispatch(setOverlayMode({resolution, mode: 'image'}));
                     }}
                     className={cx(
-                      'h-[22px] rounded-md border px-[10px] text-[11px] focus:outline-none',
+                      'h-[22px] rounded-md border px-[10px] text-[11px] focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                       overlayModeOf(designOverlay) === 'image'
                         ? 'border-overlay bg-overlay-soft text-overlay'
                         : 'border-line text-muted hover:bg-hover'

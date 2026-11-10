@@ -130,8 +130,9 @@ const DeviceForm = ({
         <button
           type="button"
           title="Close form"
+          aria-label="Close form"
           onClick={onClose}
-          className="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none"
+          className="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           <span className="pointer-events-none contents">
             <Icon icon="ic:round-close" />
@@ -189,7 +190,7 @@ const DeviceForm = ({
               aria-pressed={dpr === value}
               onClick={() => setDpr(value)}
               className={cx(
-                'h-7 rounded-[7px] border px-[10px] font-mono text-xs transition-colors focus:outline-none',
+                'h-7 rounded-[7px] border px-[10px] font-mono text-xs transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                 dpr === value
                   ? 'border-accent bg-accent-soft text-accent'
                   : 'border-line text-muted hover:bg-hover'
@@ -212,7 +213,7 @@ const DeviceForm = ({
               aria-pressed={type === option.id}
               onClick={() => setType(option.id)}
               className={cx(
-                'flex h-[30px] items-center gap-[6px] rounded-[7px] border px-[11px] text-xs transition-colors focus:outline-none',
+                'flex h-[30px] items-center gap-[6px] rounded-[7px] border px-[11px] text-xs transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                 type === option.id
                   ? 'border-accent bg-accent-soft text-accent'
                   : 'border-line text-muted hover:bg-hover'
@@ -249,7 +250,7 @@ const DeviceForm = ({
             aria-label={item.ariaLabel}
             aria-pressed={item.checked}
             onClick={item.toggle}
-            className="flex items-center gap-[9px] py-1 text-[13px] text-fg focus:outline-none"
+            className="flex items-center gap-[9px] py-1 text-[13px] text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             <span className="pointer-events-none contents">
               <span
@@ -312,7 +313,7 @@ const DeviceForm = ({
             aria-label="Add to active suite"
             aria-pressed={addToSuite}
             onClick={() => setAddToSuite(!addToSuite)}
-            className="relative inline-flex items-center focus:outline-none"
+            className="relative inline-flex items-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             <span
               className={cx(
@@ -337,7 +338,7 @@ const DeviceForm = ({
             await onRemove(device);
             onClose();
           }}
-          className="flex items-center gap-2 py-[2px] text-[12.5px] text-red-500 focus:outline-none"
+          className="flex items-center gap-2 py-[2px] text-[12.5px] text-red-500 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           <span className="pointer-events-none contents">
             <Icon icon="carbon:trash-can" fontSize={14} />
@@ -350,7 +351,7 @@ const DeviceForm = ({
         <button
           type="button"
           onClick={onClose}
-          className="h-[34px] flex-1 rounded-lg border border-line text-[12.5px] text-fg transition-colors hover:bg-hover focus:outline-none"
+          className="h-[34px] flex-1 rounded-lg border border-line text-[12.5px] text-fg transition-colors hover:bg-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           Cancel
         </button>
@@ -359,7 +360,7 @@ const DeviceForm = ({
           disabled={!canSave}
           onClick={save}
           className={cx(
-            'h-[34px] flex-1 rounded-lg text-[12.5px] font-bold text-on-accent focus:outline-none',
+            'h-[34px] flex-1 rounded-lg text-[12.5px] font-bold text-on-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
             canSave ? 'bg-accent hover:brightness-110' : 'cursor-not-allowed bg-line'
           )}
         >

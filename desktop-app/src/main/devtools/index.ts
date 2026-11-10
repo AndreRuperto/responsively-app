@@ -11,7 +11,7 @@ let devtoolsView: WebContentsView | undefined;
 // renderer reports when an overlay is open and we detach the view meanwhile.
 let devtoolsBounds: Electron.Rectangle | undefined;
 let overlayOpen = false;
-let devtoolsWebview: Electron.WebContents;
+let devtoolsWebview: Electron.WebContents | undefined;
 let mainWindow: BrowserWindow | undefined;
 
 export interface OpenDevtoolsArgs {
@@ -70,7 +70,7 @@ const onInspectNodeRequested = async (
 };
 
 const onDebuggerEvent = async (
-  _: any,
+  _: unknown,
   method: string,
   params: any,
   dbg: Electron.Debugger,
@@ -86,7 +86,7 @@ const onDebuggerEvent = async (
 };
 
 const enableInspector = async (
-  _: any,
+  _: Electron.IpcMainInvokeEvent,
   args: ToggleInspectorArgs
 ): Promise<ToggleInspectorResult> => {
   const {webviewId} = args;
@@ -99,14 +99,21 @@ const enableInspector = async (
   }
 
   const dbg = webViewContents.debugger;
-  if (!dbg.isAttached()) {
-    dbg.attach();
-    dbg.on('message', (__: any, method: string, params: any) => {
-      onDebuggerEvent(__, method, params, dbg, webviewId);
-    });
+  try {
+    if (!dbg.isAttached()) {
+      // Throws when another client (e.g. an open DevTools window) already
+      // holds the debugger for this guest.
+      dbg.attach();
+      dbg.on('message', (__: unknown, method: string, params: any) => {
+        onDebuggerEvent(__, method, params, dbg, webviewId);
+      });
+    }
+    await dbg.sendCommand('DOM.enable');
+    await dbg.sendCommand('Overlay.enable');
+  } catch (err) {
+    log.warn('Could not attach the inspector', err);
+    return {status: false};
   }
-  await dbg.sendCommand('DOM.enable');
-  await dbg.sendCommand('Overlay.enable');
   await dbg.sendCommand('Overlay.setInspectMode', {
     mode: 'searchForNode',
     highlightConfig: {
@@ -122,7 +129,7 @@ const enableInspector = async (
 };
 
 const disableInspector = async (
-  _: any,
+  _: Electron.IpcMainInvokeEvent,
   args: ToggleInspectorArgs
 ): Promise<ToggleInspectorResult> => {
   const {webviewId} = args;
@@ -147,7 +154,10 @@ const disableInspector = async (
   return {status: true};
 };
 
-const openDevtools = async (_: any, arg: OpenDevtoolsArgs): Promise<OpenDevtoolsResult> => {
+const openDevtools = async (
+  _: Electron.IpcMainInvokeEvent,
+  arg: OpenDevtoolsArgs
+): Promise<OpenDevtoolsResult> => {
   const {webviewId, dockPosition} = arg;
   if (!isRegisteredWebview(webviewId)) {
     return {status: false};
@@ -156,6 +166,9 @@ const openDevtools = async (_: any, arg: OpenDevtoolsArgs): Promise<OpenDevtools
   if (mainWindow == null || optionalWebview === undefined) {
     return {status: false};
   }
+  // Only one docked DevTools at a time: release the previous view (and its
+  // webContents) before creating another, or each open leaks one.
+  await closeDevTools();
   devtoolsWebview = optionalWebview;
   if (dockPosition === DOCK_POSITION.UNDOCKED) {
     devtoolsWebview.openDevTools({mode: 'detach'});
@@ -218,21 +231,23 @@ const applyDevtoolsPlacement = () => {
   }
 };
 
-const resizeDevtools = async (_: any, arg: ResizeDevtoolsArgs) => {
+const resizeDevtools = async (_: Electron.IpcMainInvokeEvent, arg: ResizeDevtoolsArgs) => {
   devtoolsBounds = arg.bounds;
   applyDevtoolsPlacement();
 };
 
-const setOverlayOpen = async (_: any, arg: {isOpen: boolean}) => {
+const setOverlayOpen = async (_: Electron.IpcMainInvokeEvent, arg: {isOpen: boolean}) => {
   overlayOpen = arg.isOpen;
   applyDevtoolsPlacement();
 };
 
-const closeDevTools = async () => {
+async function closeDevTools() {
   if (devtoolsWebview == null) {
     return;
   }
-  devtoolsWebview.closeDevTools();
+  if (!devtoolsWebview.isDestroyed()) {
+    devtoolsWebview.closeDevTools();
+  }
   if (devtoolsView == null) {
     return;
   }
@@ -240,7 +255,7 @@ const closeDevTools = async () => {
   devtoolsView.webContents.close();
   devtoolsView = undefined;
   devtoolsBounds = undefined;
-};
+}
 
 export const initDevtoolsHandlers = (_mainWindow: BrowserWindow | undefined) => {
   mainWindow = _mainWindow;

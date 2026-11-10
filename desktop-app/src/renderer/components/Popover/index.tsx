@@ -7,6 +7,8 @@ interface Props {
   trigger: ReactNode;
   triggerClassName?: string;
   triggerTitle?: string;
+  /** Stable `data-*` hooks for the trigger (selectors that must survive i18n). */
+  triggerData?: {[key: `data-${string}`]: string};
   anchor?: ComponentProps<typeof PopoverPanel>['anchor'];
   className?: string;
   /** Observes Headless UI's internal open state (e.g. to clear unread dots). */
@@ -44,6 +46,7 @@ const Popover = ({
   trigger,
   triggerClassName,
   triggerTitle,
+  triggerData,
   anchor = 'bottom end',
   className,
   onOpenChange,
@@ -55,6 +58,7 @@ const Popover = ({
         <>
           <OverlayRegistration isOpen={open} onOpenChange={onOpenChange} />
           <PopoverButton
+            {...triggerData}
             title={triggerTitle}
             className={cx(
               'focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',

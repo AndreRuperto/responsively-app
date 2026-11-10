@@ -21,6 +21,12 @@ export const PERMISSION_STATE = {
 
 type PermissionState = (typeof PERMISSION_STATE)[keyof typeof PERMISSION_STATE];
 
+export const isPermissionState = (value: unknown): value is PermissionState =>
+  typeof value === 'string' && Object.values<string>(PERMISSION_STATE).includes(value);
+
+/** An unanswered prompt is denied (not persisted) after this long. */
+export const PERMISSION_PROMPT_TIMEOUT_MS = 60_000;
+
 interface PersistedPermission {
   origin: string;
   permissions: {
@@ -79,33 +85,82 @@ class PermissionsManager {
 
   callbacks: Record<string, PermissionCallback[]> = {};
 
+  timers: Record<string, ReturnType<typeof setTimeout>> = {};
+
   getMainWindow: () => BrowserWindow | null;
 
-  constructor(getMainWindow: () => BrowserWindow | null) {
+  promptTimeoutMs: number;
+
+  constructor(
+    getMainWindow: () => BrowserWindow | null,
+    promptTimeoutMs: number = PERMISSION_PROMPT_TIMEOUT_MS
+  ) {
     this.getMainWindow = getMainWindow;
+    this.promptTimeoutMs = promptTimeoutMs;
     this.permissions = loadPermissions();
     const handler = (_event: Electron.IpcMainInvokeEvent, arg: PermissionResponseArg) => {
+      const request = arg?.permissionRequest;
+      if (
+        typeof request?.requestingOrigin !== 'string' ||
+        typeof request?.permission !== 'string' ||
+        typeof arg.allow !== 'boolean'
+      ) {
+        return;
+      }
       this.setPermissionState(
-        arg.permissionRequest.requestingOrigin,
-        arg.permissionRequest.permission,
+        request.requestingOrigin,
+        request.permission,
         arg.allow ? PERMISSION_STATE.GRANTED : PERMISSION_STATE.DENIED
       );
-      const key = `${arg.permissionRequest.requestingOrigin}-${arg.permissionRequest.permission}`;
-      const callbacks = this.callbacks[key];
-
-      if (callbacks) {
-        callbacks.forEach((callback) => callback(arg.allow));
-        this.callbacks[key] = [];
-      }
+      this.settle(`${request.requestingOrigin}-${request.permission}`, arg.allow);
     };
-    const PERMISSION_RESPONSE_CHANNEL = IPC_MAIN_CHANNELS.PERMISSION_RESPONSE;
-    if (ipcMain.listeners(PERMISSION_RESPONSE_CHANNEL).length === 0) {
-      try {
-        ipcMain.handle(PERMISSION_RESPONSE_CHANNEL, handler);
-      } catch (e) {
-        console.error('Error adding listener for permission response channel', e);
-      }
+    // ipcMain.listeners() does not see invoke handlers; replacing the handler
+    // keeps exactly one registered even if a second manager is constructed.
+    ipcMain.removeHandler(IPC_MAIN_CHANNELS.PERMISSION_RESPONSE);
+    ipcMain.handle(IPC_MAIN_CHANNELS.PERMISSION_RESPONSE, handler);
+  }
+
+  /** Resolves every pending callback for `key` and clears its timeout. */
+  private settle(key: string, allow: boolean) {
+    clearTimeout(this.timers[key]);
+    delete this.timers[key];
+    const callbacks = this.callbacks[key] ?? [];
+    this.callbacks[key] = [];
+    callbacks.forEach((callback) => callback(allow));
+  }
+
+  /** Denies every pending request, e.g. when the window that shows prompts goes away. */
+  denyAllPending() {
+    Object.keys(this.callbacks).forEach((key) => this.settle(key, false));
+    Object.values(this.permissions).forEach((records) => {
+      Object.keys(records).forEach((type) => {
+        if (records[type] === PERMISSION_STATE.PROMPT) {
+          records[type] = PERMISSION_STATE.UNKNOWN;
+        }
+      });
+    });
+  }
+
+  /**
+   * Requests several keys at once (camera + microphone for one getUserMedia
+   * call). Grants only if every key is granted.
+   */
+  requestPermissions(origin: string, types: string[], callback: PermissionCallback): void {
+    let remaining = types.length;
+    let allGranted = true;
+    if (remaining === 0) {
+      callback(false);
+      return;
     }
+    types.forEach((type) => {
+      this.requestPermission(origin, type, (granted) => {
+        allGranted = allGranted && granted;
+        remaining -= 1;
+        if (remaining === 0) {
+          callback(allGranted);
+        }
+      });
+    });
   }
 
   getPermissionState(origin: string, type: string): PermissionState {
@@ -156,6 +211,13 @@ class PermissionsManager {
 
     // For PROMPT or UNKNOWN states, show permission dialog
     // Set to PROMPT state to indicate it's requesting
+    const mainWindow = this.getMainWindow();
+    if (mainWindow === null || mainWindow.isDestroyed()) {
+      // Nobody can answer the prompt.
+      callback(false);
+      return;
+    }
+
     if (currentState !== PERMISSION_STATE.PROMPT) {
       this.permissions[origin][type] = PERMISSION_STATE.PROMPT;
     }
@@ -164,10 +226,17 @@ class PermissionsManager {
 
     // Only show dialog if no other requests are pending for this permission
     if (callbacks.length === 1) {
-      this.getMainWindow()?.webContents.send(IPC_MAIN_CHANNELS.PERMISSION_REQUEST, {
+      mainWindow.webContents.send(IPC_MAIN_CHANNELS.PERMISSION_REQUEST, {
         permission: type,
         requestingOrigin: origin,
       });
+      // A dismissed or never-answered prompt must not leave the page hanging.
+      this.timers[key] = setTimeout(() => {
+        if (this.permissions[origin]?.[type] === PERMISSION_STATE.PROMPT) {
+          this.permissions[origin][type] = PERMISSION_STATE.UNKNOWN;
+        }
+        this.settle(key, false);
+      }, this.promptTimeoutMs);
     }
   }
 

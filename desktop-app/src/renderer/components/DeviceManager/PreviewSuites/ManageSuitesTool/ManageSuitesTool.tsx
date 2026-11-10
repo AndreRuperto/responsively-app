@@ -63,22 +63,30 @@ export const ManageSuitesTool = ({setCustomDevicesState}: ManageSuitesToolProps)
   return (
     <>
       <div className="flex flex-row content-end justify-end">
-        <Button
-          data-testid="download-btn"
-          className="aspect-square w-12 rounded-full hover:bg-slate-500!"
-          onClick={() => setOpen(true)}
-        >
-          <Icon icon="uil:export" fontSize={18} />
-        </Button>
+        {/* Test ids and icons follow the action: upload = import a file into
+            the app (opens the import modal), download = export to a file. */}
         <Button
           data-testid="upload-btn"
+          aria-label="Import devices and suites"
+          title="Import devices and suites"
           className="aspect-square w-12 rounded-full hover:bg-slate-500!"
-          onClick={onFileDownload}
+          onClick={() => setOpen(true)}
         >
           <Icon icon="uil:import" fontSize={18} />
         </Button>
         <Button
+          data-testid="download-btn"
+          aria-label="Export devices and suites"
+          title="Export devices and suites"
+          className="aspect-square w-12 rounded-full hover:bg-slate-500!"
+          onClick={onFileDownload}
+        >
+          <Icon icon="uil:export" fontSize={18} />
+        </Button>
+        <Button
           data-testid="reset-btn"
+          aria-label="Reset all suites and custom devices"
+          title="Reset all suites and custom devices"
           className="aspect-square w-12 rounded-full hover:bg-slate-500!"
           onClick={() => setResetConfirmation(true)}
         >

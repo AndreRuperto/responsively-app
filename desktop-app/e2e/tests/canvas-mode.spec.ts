@@ -1,6 +1,6 @@
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import {expect, test} from '../fixtures/electron-app';
+import {expect, mcpAuthHeaders, test} from '../fixtures/electron-app';
 import type {ResponsivelyApp} from '../models/app';
 
 const DEFAULT_DEVICE_IDS = ['10008', '10013', '10015'];
@@ -9,7 +9,9 @@ const SPIKE_DEVICE_IDS = ['10008', '10006', '10016', '10013', '10011', '10015'];
 
 const setSuiteDevices = async (mcpPort: number, deviceIds: string[]) => {
   const client = new Client({name: 'canvas-e2e', version: '1.0.0'});
-  const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`));
+  const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`), {
+    requestInit: {headers: mcpAuthHeaders},
+  });
   await client.connect(transport);
   await client.callTool({name: 'set_active_devices', arguments: {devices: deviceIds}});
   await client.close();

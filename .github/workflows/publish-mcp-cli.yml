@@ -24,7 +24,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version-file: .tool-versions
           registry-url: https://registry.npmjs.org
 
       # OIDC/trusted publishing needs npm >= 11.5.1; Node's bundled npm can lag.
@@ -35,4 +35,4 @@ jobs:
         run: npm test
 
       - name: Publish to npm
-        run: npm publish --access public
+        run: npm publish --access public --provenance

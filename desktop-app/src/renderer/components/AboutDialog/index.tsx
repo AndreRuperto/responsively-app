@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import {IPC_MAIN_CHANNELS} from 'common/constants';
 import {AboutDialogArgs} from 'main/menu/help';
 import TimeAgo from 'javascript-time-ago';
@@ -14,48 +14,36 @@ const timeAgo = new TimeAgo('en-US');
 export const AboutDialog = () => {
   const [show, setShow] = useState(false);
   const [args, setArgs] = useState<AboutDialogArgs | null>(null);
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const clearIntervalIfAvailable = () => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  };
 
   useEffect(() => {
     const onOpenAboutDialog = (arg: AboutDialogArgs) => {
       setShow(true);
       setArgs(arg);
     };
-    window.electron.ipcRenderer.on<AboutDialogArgs>(
+    const unsubscribe = window.electron.ipcRenderer.on<AboutDialogArgs>(
       IPC_MAIN_CHANNELS.OPEN_ABOUT_DIALOG,
       onOpenAboutDialog
     );
-    return () => {
-      window.electron.ipcRenderer.removeListener(
-        IPC_MAIN_CHANNELS.OPEN_ABOUT_DIALOG,
-        onOpenAboutDialog
-      );
-    };
+    return () => unsubscribe?.();
   }, []);
 
   useEffect(() => {
-    if (show) {
-      intervalRef.current = setInterval(() => {
-        window.electron.ipcRenderer
-          .invoke<null, AboutDialogArgs>(IPC_MAIN_CHANNELS.GET_ABOUT_INFO)
-          .then((arg: AboutDialogArgs) => {
-            setArgs(arg);
-
-            return arg;
-          })
-          .catch((err) => {
-            console.error('Error while refreshing about info', err);
-          });
-      }, 1000);
-    } else {
-      clearIntervalIfAvailable();
+    if (!show) {
+      return undefined;
     }
+    const interval = setInterval(() => {
+      window.electron.ipcRenderer
+        .invoke<null, AboutDialogArgs>(IPC_MAIN_CHANNELS.GET_ABOUT_INFO)
+        .then((arg: AboutDialogArgs) => {
+          setArgs(arg);
+
+          return arg;
+        })
+        .catch((err) => {
+          console.error('Error while refreshing about info', err);
+        });
+    }, 1000);
+    return () => clearInterval(interval);
   }, [show]);
 
   return (

@@ -11,12 +11,22 @@ on:
           - stable
         default: beta
 
+# Never run two publishes at once (they would race on the version bump), and
+# never cancel one midway (that would leave a half-uploaded release).
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  # push the version-bump commit + tag, and upload release assets
+  contents: write
+  # build provenance attestations for the release artifacts
+  id-token: write
+  attestations: write
+
 jobs:
   publish:
     runs-on: ${{ matrix.os }}
-    permissions:
-      # push the version-bump commit + tag, and upload release assets
-      contents: write
     defaults:
       run:
         working-directory: ./desktop-app
@@ -34,50 +44,134 @@ jobs:
       - name: Install Node and NPM
         uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version-file: .tool-versions
           cache: ${{ !env.ACT && 'yarn' || '' }} # Disable cache for nektos/act
           cache-dependency-path: ./desktop-app/yarn.lock
 
+      # postinstall also runs here (Electron download, native deps, dev DLL).
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --network-timeout 120000
+
+      - name: Lint, typecheck and unit test
+        run: |
+          yarn lint
+          yarn typecheck
+          yarn test
+
       # Bump BEFORE building: the build embeds the version (e.g. the MCP
       # manifest reads release/app/package.json), so bumping afterwards would
-      # ship artifacts stamped with the previous version.
+      # ship artifacts stamped with the previous version. The commit and tag
+      # stay LOCAL until the build and upload succeed (see "Push version bump").
       - name: Bump version
+        id: bump
         run: |
-          cd release/app
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          CURRENT=$(node -p "require('./package.json').version")
+          CURRENT=$(node -p "require('./release/app/package.json').version")
           if [ "${{ github.event.inputs.channel }}" = "stable" ]; then
-            STABLE="${CURRENT%%-*}"
-            if [ "$STABLE" = "$CURRENT" ]; then
-              echo "Version $CURRENT is already stable; publishing it as-is"
-            else
-              yarn version --new-version "$STABLE"
-            fi
+            NEXT="${CURRENT%%-*}"
           else
-            yarn version --preid beta --prerelease
+            (cd release/app && yarn version --preid beta --prerelease --no-git-tag-version)
+            NEXT=$(node -p "require('./release/app/package.json').version")
           fi
-          git push --follow-tags
+          echo "version=$NEXT" >> "$GITHUB_OUTPUT"
+          if [ "$NEXT" = "$CURRENT" ]; then
+            echo "Version $CURRENT is already stable; publishing it as-is"
+            echo "bumped=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Keep desktop-app/package.json and release/app/package.json in sync.
+          for f in package.json release/app/package.json; do
+            NEXT="$NEXT" node -e '
+              const fs = require("fs");
+              const f = process.argv[1];
+              const src = fs.readFileSync(f, "utf8");
+              let found = false;
+              const out = src.replace(/("version"\s*:\s*")[^"]*(")/, (_, a, b) => {
+                found = true;
+                return a + process.env.NEXT + b;
+              });
+              if (!found) throw new Error(`no "version" field in ${f}`);
+              fs.writeFileSync(f, out);
+            ' "$f"
+          done
+          git add package.json release/app/package.json
+          git commit -m "v$NEXT"
+          # Annotated, so `git push --follow-tags` picks it up later.
+          git tag -a "v$NEXT" -m "v$NEXT"
+          echo "bumped=true" >> "$GITHUB_OUTPUT"
 
-      - name: Install and build
-        run: |
-          yarn install
-          yarn run postinstall
-          yarn run build
+      - name: Build
+        run: yarn run build
 
       - name: Publish releases
         env:
           # These values are used for auto updates signing
           APPLE_ID: ${{ secrets.APPLEID }}
           APPLE_ID_PASS: ${{ secrets.APPLEIDPASS }}
+          # notarize.js skips notarization unless APPLE_ID, APPLE_ID_PASS
+          # and APPLE_TEAM_ID are all set.
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          # Windows Authenticode certificate. electron-builder treats an
+          # empty WIN_CSC_LINK as "no certificate" and leaves the Windows
+          # build unsigned (it does not fall back to the macOS CSC_LINK).
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           # This is used for uploading release assets to github
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Betas publish immediately as GitHub prereleases, which v1.x
-          # auto-updaters ignore (electron-updater only allows prereleases
-          # when the running version has one). Stable keeps the default
-          # draft so a human reviews before it reaches every updater.
-          EP_PRE_RELEASE: ${{ github.event.inputs.channel != 'stable' && 'true' || '' }}
+          # Always upload into a DRAFT: a draft does not create the git tag,
+          # so nothing public exists until the bump commit + tag are pushed
+          # below. Betas are flipped to a GitHub prerelease afterwards
+          # ("Finalize release"); stable stays a draft for human review.
+          EP_DRAFT: "true"
         run: |
           yarn exec electron-builder -- --publish always --win --mac --linux --arm64 --x64
+
+      - name: Generate SHA256SUMS
+        working-directory: ./desktop-app/release/build
+        run: |
+          shopt -s nullglob
+          files=(*.dmg *.zip *.exe *.AppImage)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::no release artifacts found in release/build"
+            exit 1
+          fi
+          shasum -a 256 "${files[@]}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            desktop-app/release/build/*.dmg
+            desktop-app/release/build/*.zip
+            desktop-app/release/build/*.exe
+            desktop-app/release/build/*.AppImage
+
+      - name: Upload SHA256SUMS to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "v${{ steps.bump.outputs.version }}" release/build/SHA256SUMS.txt --clobber
+
+      - name: Upload SHA256SUMS as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHA256SUMS
+          path: desktop-app/release/build/SHA256SUMS.txt
+
+      # Only now, after a successful build + upload, does the version bump
+      # reach the remote — a failed publish leaves no orphan tag behind.
+      - name: Push version bump
+        if: steps.bump.outputs.bumped == 'true'
+        run: git push --follow-tags
+
+      - name: Finalize release
+        if: github.event.inputs.channel != 'stable'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Betas publish as GitHub prereleases, which v1.x auto-updaters
+        # ignore (electron-updater only allows prereleases when the running
+        # version has one). The tag now exists, so un-drafting uses it.
+        run: gh release edit "v${{ steps.bump.outputs.version }}" --draft=false --prerelease

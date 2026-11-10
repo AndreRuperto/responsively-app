@@ -3,6 +3,7 @@ import {useState, useEffect, useRef} from 'react';
 import {IPC_MAIN_CHANNELS, SitePermission} from 'common/constants';
 import {webViewPubSub} from 'renderer/lib/pubsub';
 import {NAVIGATION_EVENTS} from 'renderer/components/ToolBar/NavigationControls';
+import useFlyoutFocus from 'renderer/hooks/useFlyoutFocus';
 
 const PERMISSION_STATES = {
   GRANTED: 'GRANTED',
@@ -83,6 +84,14 @@ const SitePermissionsDropdown = ({
   const [showRefreshNotification, setShowRefreshNotification] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const {onKeyDown} = useFlyoutFocus({
+    isOpen: isVisible,
+    onClose,
+    containerRef: dropdownRef,
+    // Opened from a Site tools menu item that no longer exists once this
+    // shows, so focus returns to the Site tools button instead.
+    getReturnTarget: () => document.querySelector<HTMLElement>('[data-site-tools-trigger]'),
+  });
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -172,14 +181,12 @@ const SitePermissionsDropdown = ({
       }
     };
 
-    window.electron.ipcRenderer.on(IPC_MAIN_CHANNELS.PERMISSION_UPDATED, handlePermissionUpdate);
+    const unsubscribe = window.electron.ipcRenderer.on(
+      IPC_MAIN_CHANNELS.PERMISSION_UPDATED,
+      handlePermissionUpdate
+    );
 
-    return () => {
-      window.electron.ipcRenderer.removeListener(
-        IPC_MAIN_CHANNELS.PERMISSION_UPDATED,
-        handlePermissionUpdate
-      );
-    };
+    return () => unsubscribe?.();
   }, [origin]);
 
   const handlePermissionToggle = async (type: string, state: string) => {
@@ -210,8 +217,14 @@ const SitePermissionsDropdown = ({
 
   if (!origin || origin === 'Local File' || origin === 'Invalid URL') {
     return (
+      // Escape bubbles up from the focusable children; closing on it here is the
+      // standard dialog pattern, not a pointer interaction on static content.
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
       <div
         ref={dropdownRef}
+        role="dialog"
+        aria-label="Site permissions"
+        onKeyDown={onKeyDown}
         className="w-80 rounded-md bg-white p-4 shadow-lg ring-1 ring-slate-500/40 dark:bg-slate-900 dark:ring-white/40"
       >
         <div className="flex items-center gap-2 text-gray-500">
@@ -223,8 +236,14 @@ const SitePermissionsDropdown = ({
   }
 
   return (
+    // Escape bubbles up from the focusable children; closing on it here is the
+    // standard dialog pattern, not a pointer interaction on static content.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       ref={dropdownRef}
+      role="dialog"
+      aria-label="Site permissions"
+      onKeyDown={onKeyDown}
       className="w-80 rounded-md bg-white shadow-lg ring-1 ring-slate-500/40 dark:bg-slate-900 dark:ring-white/40"
     >
       {/* Header */}
@@ -237,7 +256,9 @@ const SitePermissionsDropdown = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 hover:bg-gray-100 dark:hover:bg-slate-700"
+            aria-label="Close site permissions"
+            title="Close"
+            className="rounded p-1 hover:bg-gray-100 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent dark:hover:bg-slate-700"
           >
             <Icon icon="mdi:close" className="text-sm" />
           </button>

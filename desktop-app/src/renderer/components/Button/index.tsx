@@ -36,15 +36,26 @@ const Button = ({
   const [isLoadingDone, setIsLoadingDone] = useState<boolean>(false);
   const prevLoadingState = useRef(false);
 
+  const loadingDoneTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     if (!isLoading && prevLoadingState.current === true) {
       setIsLoadingDone(true);
-      setTimeout(() => {
+      if (loadingDoneTimeout.current != null) clearTimeout(loadingDoneTimeout.current);
+      loadingDoneTimeout.current = setTimeout(() => {
+        loadingDoneTimeout.current = null;
         setIsLoadingDone(false);
       }, 800);
     }
     prevLoadingState.current = isLoading;
   }, [isLoading]);
+
+  useEffect(
+    () => () => {
+      if (loadingDoneTimeout.current != null) clearTimeout(loadingDoneTimeout.current);
+    },
+    []
+  );
 
   let hoverBg = 'hover:bg-slate-400';
   let hoverBgDark = 'dark:hover:bg-slate-600';
@@ -62,7 +73,7 @@ const Button = ({
         {[className]: className?.length},
         `flex items-center justify-center rounded-xs p-1 ${
           disableHoverEffects === false ? `${hoverBg} ${hoverBgDark}` : ''
-        } focus:outline-none`,
+        } focus:outline-none focus-visible:ring-1 focus-visible:ring-accent`,
         {
           'bg-slate-400/60': isActive && !isPrimary,
           'dark:bg-slate-600/60': isActive && !isPrimary,

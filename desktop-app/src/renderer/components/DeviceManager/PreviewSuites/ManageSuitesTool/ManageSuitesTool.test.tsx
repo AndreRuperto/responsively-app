@@ -80,8 +80,8 @@ describe('ManageSuitesTool', () => {
     expect(screen.getByTestId('reset-btn')).toBeInTheDocument();
   });
 
-  it('opens the modal when download button is clicked', () => {
-    fireEvent.click(screen.getByTestId('download-btn'));
+  it('opens the import modal when the upload button is clicked', () => {
+    fireEvent.click(screen.getByTestId('upload-btn'));
     expect(screen.getByText('Import your devices')).toBeInTheDocument();
   });
 
@@ -120,7 +120,7 @@ describe('ManageSuitesTool', () => {
       suites: mockSuites,
     });
 
-    fireEvent.click(screen.getByTestId('download-btn'));
+    fireEvent.click(screen.getByTestId('upload-btn'));
     fireEvent.click(screen.getByTestId('mock-file-uploader'));
 
     await waitFor(() => {
@@ -132,7 +132,7 @@ describe('ManageSuitesTool', () => {
   it('handles error in file upload', async () => {
     (transformFile as Mock).mockRejectedValue(new Error('File upload failed'));
 
-    fireEvent.click(screen.getByTestId('download-btn'));
+    fireEvent.click(screen.getByTestId('upload-btn'));
 
     fireEvent.click(screen.getByTestId('mock-file-uploader'));
 

@@ -38,7 +38,7 @@ const SuitesColumn = () => {
                 aria-pressed={isActive}
                 data-testid={`suite-row-${suite.id}`}
                 onClick={() => dispatch(setActiveSuite(suite.id))}
-                className="min-w-0 flex-1 truncate text-left focus:outline-none"
+                className="min-w-0 flex-1 truncate text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
               >
                 <span
                   className={cx('text-[13.5px] font-bold', isActive ? 'text-accent' : 'text-fg')}
@@ -49,6 +49,7 @@ const SuitesColumn = () => {
               <button
                 type="button"
                 title="Duplicate suite"
+                aria-label="Duplicate suite"
                 onClick={() =>
                   dispatch(
                     addSuite({
@@ -58,7 +59,7 @@ const SuitesColumn = () => {
                     })
                   )
                 }
-                className="flex h-6 w-6 items-center justify-center rounded-md text-[13px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none"
+                className="flex h-6 w-6 items-center justify-center rounded-md text-[13px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
               >
                 <span className="pointer-events-none contents">
                   <Icon icon="lucide:copy" />
@@ -67,10 +68,11 @@ const SuitesColumn = () => {
               <button
                 type="button"
                 title={isDefault ? "Default suite can't be deleted" : 'Delete suite'}
+                aria-label={isDefault ? "Default suite can't be deleted" : 'Delete suite'}
                 disabled={isDefault}
                 onClick={() => dispatch(deleteSuite(suite.id))}
                 className={cx(
-                  'flex h-6 w-6 items-center justify-center rounded-md text-[13px] text-muted transition-colors focus:outline-none',
+                  'flex h-6 w-6 items-center justify-center rounded-md text-[13px] text-muted transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                   isDefault ? 'cursor-not-allowed opacity-[0.35]' : 'hover:bg-hover hover:text-fg'
                 )}
               >
@@ -95,7 +97,7 @@ const SuitesColumn = () => {
             })
           )
         }
-        className="flex h-[38px] items-center justify-center gap-[7px] rounded-[10px] border border-dashed border-line text-[12.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none"
+        className="flex h-[38px] items-center justify-center gap-[7px] rounded-[10px] border border-dashed border-line text-[12.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
       >
         <span className="pointer-events-none contents">
           <Icon icon="lucide:plus" fontSize={14} />

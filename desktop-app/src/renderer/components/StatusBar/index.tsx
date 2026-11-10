@@ -124,7 +124,7 @@ const StatusBar = () => {
             title="Present"
             data-testid="present-button"
             onClick={() => dispatch(setPresenting(true))}
-            className="flex h-[26px] items-center gap-[7px] rounded-[7px] bg-accent px-3 text-xs font-bold text-on-accent transition-[filter] hover:brightness-110 focus:outline-none"
+            className="flex h-[26px] items-center gap-[7px] rounded-[7px] bg-accent px-3 text-xs font-bold text-on-accent transition-[filter] hover:brightness-110 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             <span className="pointer-events-none contents">
               <Icon icon="lucide:play" fontSize={12} />
@@ -139,6 +139,7 @@ const StatusBar = () => {
         <button
           type="button"
           title="Zoom out"
+          aria-label="Zoom out"
           data-testid="zoom-out"
           onClick={onZoomOut}
           className="flex h-6 w-6 items-center justify-center rounded-md text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
@@ -156,6 +157,7 @@ const StatusBar = () => {
         <button
           type="button"
           title="Zoom in"
+          aria-label="Zoom in"
           data-testid="zoom-in"
           onClick={onZoomIn}
           className="flex h-6 w-6 items-center justify-center rounded-md text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
@@ -170,6 +172,7 @@ const StatusBar = () => {
 
       <Popover
         triggerTitle="Notifications"
+        triggerData={{'data-notifications-trigger': ''}}
         anchor="top end"
         triggerClassName="relative flex h-[26px] w-[26px] items-center justify-center rounded-md text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg"
         className="w-[260px] p-[14px]"
@@ -201,6 +204,7 @@ const StatusBar = () => {
       <button
         type="button"
         title="Toggle UI theme"
+        aria-label="Toggle UI theme"
         data-testid="theme-toggle"
         onClick={handleTheme}
         className="flex h-[26px] w-[26px] items-center justify-center rounded-md text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"

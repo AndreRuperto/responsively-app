@@ -11,3 +11,16 @@
 ### 🖼️ Testing Scenarios / Screenshots
 
 <!-- Please include screenshots or gif to showcase the final output. Also, try to explain the testing you did to validate your change.  -->
+
+### ✅ Checklist
+
+<!-- Tick what applies; strike through or remove items that don't. Commands run from desktop-app/ unless noted. -->
+
+- [ ] `yarn lint` passes
+- [ ] `yarn typecheck` passes
+- [ ] `yarn test` (unit) passes, and new behavior has unit tests
+- [ ] `yarn test:e2e` passes (for UI, IPC, webview or MCP changes)
+- [ ] `npm test` in `responsively-mcp/` passes (if the MCP bootstrap changed)
+- [ ] `npm run build && npm run lint` in `browser-extension/` passes (if the extension changed)
+- [ ] Docs / README updated where behavior changed
+- [ ] `desktop-app/CHANGELOG.md` updated under "Unreleased" for user-facing changes

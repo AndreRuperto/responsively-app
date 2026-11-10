@@ -56,8 +56,9 @@ const AnnouncementCard = () => {
     if (variant === 'support') {
       dispatch(setSupportShownAt(Date.now()));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // `variant` is fixed at mount (no setter) and `dispatch` is stable, so
+    // this still runs exactly once.
+  }, [dispatch, variant]);
 
   if (variant === null || !open || (isPresenting && layout === PREVIEW_LAYOUTS.CANVAS)) {
     return null;
@@ -76,7 +77,7 @@ const AnnouncementCard = () => {
     dismiss();
     // The bell popover's open state lives inside Headless UI; its trigger
     // button is the one supported way in.
-    document.querySelector<HTMLButtonElement>('button[title="Notifications"]')?.click();
+    document.querySelector<HTMLButtonElement>('[data-notifications-trigger]')?.click();
   };
 
   const sponsor = () => {
@@ -105,8 +106,9 @@ const AnnouncementCard = () => {
         <button
           type="button"
           title="Dismiss"
+          aria-label="Dismiss"
           onClick={dismiss}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-[14px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none"
+          className="flex h-6 w-6 items-center justify-center rounded-md text-[14px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           <span className="pointer-events-none contents">
             <Icon icon="ic:round-close" />
@@ -127,14 +129,14 @@ const AnnouncementCard = () => {
             <button
               type="button"
               onClick={seeUpdates}
-              className="h-7 rounded-[7px] bg-accent px-3 text-[11.5px] font-bold text-on-accent transition-[filter] hover:brightness-110 focus:outline-none"
+              className="h-7 rounded-[7px] bg-accent px-3 text-[11.5px] font-bold text-on-accent transition-[filter] hover:brightness-110 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <span className="pointer-events-none contents">See all updates</span>
             </button>
             <button
               type="button"
               onClick={dismiss}
-              className="h-7 rounded-[7px] px-[10px] text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none"
+              className="h-7 rounded-[7px] px-[10px] text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <span className="pointer-events-none contents">Later</span>
             </button>
@@ -153,7 +155,7 @@ const AnnouncementCard = () => {
             <button
               type="button"
               onClick={sponsor}
-              className="flex h-7 items-center gap-[6px] rounded-[7px] bg-heart px-3 text-[11.5px] font-bold text-on-heart transition-[filter] hover:brightness-105 focus:outline-none"
+              className="flex h-7 items-center gap-[6px] rounded-[7px] bg-heart px-3 text-[11.5px] font-bold text-on-heart transition-[filter] hover:brightness-105 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <span className="pointer-events-none contents">
                 <Icon icon="lucide:heart" fontSize={12} />
@@ -163,7 +165,7 @@ const AnnouncementCard = () => {
             <button
               type="button"
               onClick={dismiss}
-              className="h-7 rounded-[7px] px-[10px] text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none"
+              className="h-7 rounded-[7px] px-[10px] text-[11.5px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
             >
               <span className="pointer-events-none contents">Maybe later</span>
             </button>

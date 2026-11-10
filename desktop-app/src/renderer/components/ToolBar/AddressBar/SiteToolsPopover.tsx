@@ -40,6 +40,7 @@ const SiteToolsPopover = ({address, actions, onShowPermissions}: Props) => {
   return (
     <Popover
       triggerTitle="Site tools"
+      triggerData={{'data-site-tools-trigger': ''}}
       triggerClassName="flex h-[26px] items-center justify-center gap-[2px] rounded-full px-2 text-[15px] text-muted hover:bg-hover hover:text-fg"
       anchor="bottom start"
       className="w-[264px] p-[6px]"

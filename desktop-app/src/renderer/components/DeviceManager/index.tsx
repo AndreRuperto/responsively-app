@@ -1,7 +1,7 @@
 import {Icon} from '@iconify/react';
 import cx from 'classnames';
 import {defaultDevices, Device, getDevicesMap, invalidateDevicesMap} from 'common/deviceList';
-import {useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import useOverlayRegistry from 'renderer/hooks/useOverlayRegistry';
 import {selectActiveSuite, setSuiteDevices} from 'renderer/store/features/device-manager';
@@ -63,7 +63,7 @@ const DeviceManagerSheet = () => {
     (device) => matchesFilter(device, filter) && matchesSearch(device, search)
   );
 
-  const close = () => dispatch(setAppView(APP_VIEWS.BROWSER));
+  const close = useCallback(() => dispatch(setAppView(APP_VIEWS.BROWSER)), [dispatch]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -73,8 +73,7 @@ const DeviceManagerSheet = () => {
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [close]);
 
   const saveCustomDevices = (next: Device[]) => {
     setCustomDevices(next);
@@ -140,6 +139,7 @@ const DeviceManagerSheet = () => {
           <button
             type="button"
             title="Close"
+            aria-label="Close"
             onClick={close}
             className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-lg text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
@@ -171,7 +171,7 @@ const DeviceManagerSheet = () => {
                     aria-pressed={filter === f.id}
                     onClick={() => setFilter(f.id)}
                     className={cx(
-                      'h-[26px] rounded-md px-[11px] text-xs transition-colors focus:outline-none',
+                      'h-[26px] rounded-md px-[11px] text-xs transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                       filter === f.id ? 'bg-active text-fg' : 'text-muted hover:bg-hover'
                     )}
                   >
@@ -188,7 +188,7 @@ const DeviceManagerSheet = () => {
                   setSelectedDevice(undefined);
                   setIsFormOpen(true);
                 }}
-                className="flex h-8 items-center gap-[7px] rounded-lg bg-accent px-[13px] text-[12.5px] font-bold text-on-accent transition-[filter] hover:brightness-110 focus:outline-none"
+                className="flex h-8 items-center gap-[7px] rounded-lg bg-accent px-[13px] text-[12.5px] font-bold text-on-accent transition-[filter] hover:brightness-110 focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
               >
                 <span className="pointer-events-none contents">
                   <Icon icon="lucide:plus" fontSize={14} />
@@ -229,7 +229,7 @@ const DeviceManagerSheet = () => {
                           setSelectedDevice(undefined);
                           setIsFormOpen(true);
                         }}
-                        className="flex h-8 items-center gap-[7px] rounded-lg border border-line px-[13px] text-[12.5px] text-fg transition-colors hover:bg-hover focus:outline-none"
+                        className="flex h-8 items-center gap-[7px] rounded-lg border border-line px-[13px] text-[12.5px] text-fg transition-colors hover:bg-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                       >
                         <span className="pointer-events-none contents">
                           <Icon icon="lucide:plus" fontSize={14} />

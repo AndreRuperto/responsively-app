@@ -20,6 +20,13 @@ pre-commit:
       glob: "*.{js,mjs,json,md}"
       run: ../desktop-app/node_modules/.bin/prettier --write {staged_files}
       stage_fixed: true
+    browser-extension-format:
+      root: "browser-extension/"
+      # Source only: the JSON manifests are tab-indented by hand and would
+      # churn under Prettier's defaults.
+      glob: "*.{js,jsx,html,css}"
+      run: ../desktop-app/node_modules/.bin/prettier --write {staged_files}
+      stage_fixed: true
     root-docs-format:
       glob: "*.{md,yml}"
       # exclude takes a list of globs (not a regex): package dirs format
@@ -31,3 +38,15 @@ pre-commit:
         - "browser-extension/**"
       run: desktop-app/node_modules/.bin/prettier --write {staged_files}
       stage_fixed: true
+
+# Pre-push: the full desktop-app typecheck and unit suite (~20s together).
+# Lint already ran on the staged files in pre-commit; e2e stays in CI.
+pre-push:
+  parallel: true
+  commands:
+    desktop-app-typecheck:
+      root: "desktop-app/"
+      run: yarn typecheck
+    desktop-app-unit:
+      root: "desktop-app/"
+      run: yarn test

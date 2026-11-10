@@ -29,7 +29,7 @@ const NavigationButton = ({label, icon, action}: NavigationItemProps) => {
   const shortcutName: ShortcutChannel = label.toUpperCase() as ShortcutChannel;
   useKeyboardShortcut(SHORTCUT_CHANNEL[shortcutName], action);
   return (
-    <IconButton onClick={action} title={label} data-testid={TEST_ID_MAP[label]}>
+    <IconButton onClick={action} title={label} aria-label={label} data-testid={TEST_ID_MAP[label]}>
       <Icon icon={icon} />
     </IconButton>
   );

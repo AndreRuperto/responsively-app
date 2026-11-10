@@ -97,15 +97,14 @@ const useDevtoolsBridge = ({ref, webviewReady, zoomfactor}: Params) => {
       inspectElement(deviceX, deviceY);
     };
 
-    window.electron.ipcRenderer.on(IPC_MAIN_CHANNELS.INSPECT_ELEMENT, inspectElementHandler);
+    // Per-subscription unsubscribe: every device registers its own handler on
+    // this channel, so removeAllListeners would detach the other devices too.
+    const unsubscribe = window.electron.ipcRenderer.on(
+      IPC_MAIN_CHANNELS.INSPECT_ELEMENT,
+      inspectElementHandler
+    );
 
-    return () => {
-      try {
-        window.electron.ipcRenderer.removeAllListeners(IPC_MAIN_CHANNELS.INSPECT_ELEMENT);
-      } catch (e) {
-        console.error('Error while removing ipc listener', e);
-      }
-    };
+    return () => unsubscribe?.();
   }, [ref, dispatch, inspectElement, webviewReady]);
 
   // Point-to-inspect overlay toggle.

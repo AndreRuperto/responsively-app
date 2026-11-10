@@ -24,6 +24,7 @@ interface DockConfig {
   };
   toggle: {
     icon: string;
+    label: string;
     position: DockPosition;
   };
 }
@@ -33,6 +34,7 @@ const BottomDockConfig: DockConfig = {
   defaultSize: {width: '100vw', height: 500},
   toggle: {
     icon: 'mdi:dock-right',
+    label: 'Dock devtools to the right',
     position: DOCK_POSITION.RIGHT,
   },
 };
@@ -42,6 +44,7 @@ const RightDockConfig: DockConfig = {
   defaultSize: {width: 500, height: '100vh'},
   toggle: {
     icon: 'mdi:dock-bottom',
+    label: 'Dock devtools to the bottom',
     position: DOCK_POSITION.BOTTOM,
   },
 };
@@ -119,6 +122,8 @@ const DevtoolsResizer = () => {
                 onClick={() => dispatch(setIsInspecting(!isInspecting))}
                 isActive={isInspecting}
                 disableHoverEffects
+                aria-label="Inspect element"
+                title="Inspect element"
               >
                 <Icon icon="lucide:inspect" />
               </Button>
@@ -129,6 +134,8 @@ const DevtoolsResizer = () => {
                   dispatch(setDockPosition(config.toggle.position));
                 }}
                 disableHoverEffects
+                aria-label={config.toggle.label}
+                title={config.toggle.label}
               >
                 <Icon icon={config.toggle.icon} />
               </Button>
@@ -148,6 +155,8 @@ const DevtoolsResizer = () => {
                   });
                 }}
                 disableHoverEffects
+                aria-label="Undock devtools"
+                title="Undock devtools"
               >
                 <Icon icon="mdi:dock-window" />
               </Button>
@@ -157,6 +166,8 @@ const DevtoolsResizer = () => {
                   dispatch(setDevtoolsClose());
                 }}
                 disableHoverEffects
+                aria-label="Close devtools"
+                title="Close devtools"
               >
                 <Icon icon="ic:round-close" />
               </Button>

@@ -1,5 +1,7 @@
 import {clipboard, ipcMain, nativeTheme, webContents} from 'electron';
 import {IPC_MAIN_CHANNELS} from '../../common/constants';
+import {isPreviewableUrl} from '../../common/url';
+import log from '../logging';
 import {isRegisteredWebview} from '../webview-registry';
 
 export interface SetNativeThemeArgs {
@@ -23,7 +25,13 @@ export const initNativeFunctionHandlers = () => {
   ipcMain.handle(
     IPC_MAIN_CHANNELS.LOAD_URL_IN_WEBVIEW,
     async (_, arg: LoadURLInWebviewArgs): Promise<LoadURLInWebviewResult> => {
-      if (!isRegisteredWebview(arg.webContentsId)) {
+      if (!isRegisteredWebview(arg?.webContentsId)) {
+        return {done: false};
+      }
+      // Same scheme allowlist as every other way into a preview: no
+      // javascript:, chrome:, devtools: or custom protocol handlers.
+      if (arg.url !== 'about:blank' && !isPreviewableUrl(arg.url)) {
+        log.warn('[webview] refused to load URL with a disallowed scheme', arg.url);
         return {done: false};
       }
       const contents = webContents.fromId(arg.webContentsId);
@@ -32,9 +40,10 @@ export const initNativeFunctionHandlers = () => {
       }
       try {
         await contents.loadURL(arg.url);
-      } catch {
+      } catch (error) {
         // Superseded navigations reject with ERR_ABORTED; real load failures
         // reach the renderer through the webview's did-fail-load event.
+        log.debug('[webview] loadURL rejected', error);
       }
       return {done: true};
     }
@@ -43,13 +52,18 @@ export const initNativeFunctionHandlers = () => {
   ipcMain.handle(
     IPC_MAIN_CHANNELS.SET_NATIVE_THEME,
     async (_, arg: SetNativeThemeArgs): Promise<SetNativeThemeResult> => {
-      const {theme} = arg;
+      const theme = arg?.theme;
+      if (theme !== 'dark' && theme !== 'light') {
+        return {done: false};
+      }
       nativeTheme.themeSource = theme;
       return {done: true};
     }
   );
 
   ipcMain.handle(IPC_MAIN_CHANNELS.COPY_TO_CLIPBOARD, async (_, arg: string): Promise<void> => {
-    clipboard.writeText(arg);
+    if (typeof arg === 'string') {
+      clipboard.writeText(arg);
+    }
   });
 };

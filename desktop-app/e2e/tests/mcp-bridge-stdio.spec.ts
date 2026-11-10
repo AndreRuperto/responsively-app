@@ -1,7 +1,7 @@
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import path from 'path';
-import {expect, test} from '../fixtures/electron-app';
+import {E2E_MCP_TOKEN, expect, test} from '../fixtures/electron-app';
 
 const CLI_PATH = path.join(__dirname, '..', '..', 'release', 'app', 'dist', 'mcp', 'cli.js');
 
@@ -30,6 +30,7 @@ test.describe('MCP stdio bridge', () => {
       env: {
         ...(process.env as Record<string, string>),
         RESPONSIVELY_MCP_PORT: String(mcpPort),
+        RESPONSIVELY_MCP_TOKEN: E2E_MCP_TOKEN,
       },
       stderr: 'pipe',
     });

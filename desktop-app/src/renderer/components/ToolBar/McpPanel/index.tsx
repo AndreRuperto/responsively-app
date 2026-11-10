@@ -1,7 +1,7 @@
 import {Icon} from '@iconify/react';
 import cx from 'classnames';
 import {IPC_MAIN_CHANNELS} from 'common/constants';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import Popover from 'renderer/components/Popover';
 
 interface AgentToolState {
@@ -19,6 +19,8 @@ interface McpServerStatus {
   running: boolean;
   port: number;
   endpoint: string;
+  /** Bearer token for direct HTTP clients. */
+  token?: string;
   error: string | null;
 }
 
@@ -36,7 +38,8 @@ const configSnippet = (): string =>
 const McpPanel = () => {
   const [status, setStatus] = useState<McpServerStatus | null>(null);
   const [tools, setTools] = useState<AgentToolState[]>([]);
-  const [copied, setCopied] = useState<boolean>(false);
+  const [copied, setCopied] = useState<'config' | 'header' | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [toolError, setToolError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -77,11 +80,21 @@ const McpPanel = () => {
     setStatus(next);
   };
 
-  const copyConfig = async () => {
-    await window.electron.ipcRenderer.invoke(IPC_MAIN_CHANNELS.COPY_TO_CLIPBOARD, configSnippet());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyText = async (text: string, which: 'config' | 'header') => {
+    await window.electron.ipcRenderer.invoke(IPC_MAIN_CHANNELS.COPY_TO_CLIPBOARD, text);
+    setCopied(which);
+    clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(null), 2000);
   };
+
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
+
+  const copyConfig = () => copyText(configSnippet(), 'config');
+
+  // Clients that talk to the HTTP endpoint directly (instead of the npx
+  // bridge, which reads the token itself) must send this header.
+  const copyAuthHeader = () =>
+    status?.token ? copyText(`Authorization: Bearer ${status.token}`, 'header') : undefined;
 
   const isRunning = status?.running ?? false;
   const statusLabel = (() => {
@@ -126,7 +139,7 @@ const McpPanel = () => {
             aria-label="MCP server"
             aria-pressed={status?.enabled ?? false}
             onClick={toggle}
-            className="relative inline-flex items-center focus:outline-none"
+            className="relative inline-flex items-center focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >
             <span
               className={cx(
@@ -185,7 +198,7 @@ const McpPanel = () => {
                   }
                   onClick={() => setTool(tool.id, !tool.added)}
                   className={cx(
-                    'h-6 rounded-full text-[11px] font-bold focus:outline-none',
+                    'h-6 rounded-full text-[11px] font-bold focus:outline-none focus-visible:ring-1 focus-visible:ring-accent',
                     tool.added
                       ? 'flex items-center gap-1 px-2 text-accent'
                       : 'border border-accent px-3 text-accent hover:bg-accent-soft'
@@ -210,12 +223,26 @@ const McpPanel = () => {
         <button
           type="button"
           onClick={copyConfig}
-          className="flex w-full items-center gap-[10px] rounded-[7px] px-[10px] py-2 text-[13px] text-fg hover:bg-hover focus:outline-none"
+          className="flex w-full items-center gap-[10px] rounded-[7px] px-[10px] py-2 text-[13px] text-fg hover:bg-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           <span className="pointer-events-none contents">
             <Icon icon="lucide:copy" fontSize={14} className="text-muted" />
-            {copied ? 'Copied!' : 'Copy config'}
+            {copied === 'config' ? 'Copied!' : 'Copy config'}
             <span className="ml-auto font-mono text-[10.5px] text-muted">any MCP client</span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={copyAuthHeader}
+          disabled={!status?.token}
+          data-testid="mcp-copy-auth-header"
+          className="flex w-full items-center gap-[10px] rounded-[7px] px-[10px] py-2 text-[13px] text-fg hover:bg-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:opacity-50"
+        >
+          <span className="pointer-events-none contents">
+            <Icon icon="lucide:key-round" fontSize={14} className="text-muted" />
+            {copied === 'header' ? 'Copied!' : 'Copy auth header'}
+            <span className="ml-auto font-mono text-[10.5px] text-muted">direct HTTP</span>
           </span>
         </button>
 

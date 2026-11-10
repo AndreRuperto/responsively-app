@@ -1,13 +1,19 @@
 import {IPC_MAIN_CHANNELS} from 'common/constants';
 import {useEffect} from 'react';
 import {SHORTCUT_KEYS, ShortcutChannel} from './constants';
-import useMousetrapEmitter, {keyboardShortcutsPubsub} from './useMousetrapEmitter';
+import {bindShortcut, keyboardShortcutsPubsub} from './useMousetrapEmitter';
 
 const KeyboardShortcutsManager = () => {
-  for (const [channel, keys] of Object.entries(SHORTCUT_KEYS)) {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    useMousetrapEmitter(keys, channel as ShortcutChannel);
-  }
+  // SHORTCUT_KEYS is a static table, so bind every entry once in one effect
+  // instead of calling a hook per entry inside a loop.
+  useEffect(() => {
+    const unbinders = Object.entries(SHORTCUT_KEYS).map(([channel, keys]) =>
+      bindShortcut(keys, channel as ShortcutChannel)
+    );
+    return () => {
+      unbinders.forEach((unbind) => unbind());
+    };
+  }, []);
 
   // Shortcuts typed inside a preview webview are matched in the main process
   // and forwarded here, since Mousetrap never sees guest key events.

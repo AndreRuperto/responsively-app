@@ -5,6 +5,7 @@ import path from 'path';
 import {IPC_MAIN_CHANNELS} from '../../common/constants';
 import store from '../../store';
 import {isRegisteredWebview} from '../webview-registry';
+import {toSafeFileName} from './file-name';
 
 export interface ScreenshotArgs {
   webContentsId: number;
@@ -41,21 +42,19 @@ export const captureImage = async (
   }
   const WebContents = webContents.fromId(webContentsId);
 
-  const isExecuted = await WebContents?.executeJavaScript(`
-    if (window.isExecuted) {
-      true;
+  // Transparent pages would capture as black. Wrapped in an IIFE so nothing
+  // leaks into (or collides with) the page's own globals, and marked with a
+  // data attribute instead of a window property.
+  await WebContents?.executeJavaScript(`(() => {
+    const body = document.body;
+    if (!body || body.dataset.responsivelyCaptureBg === '1') {
+      return;
     }
-  `);
-
-  if (!isExecuted) {
-    await WebContents?.executeJavaScript(`
-      const bgColor = window.getComputedStyle(document.body).backgroundColor;
-      if (bgColor === 'rgba(0, 0, 0, 0)') {
-        document.body.style.backgroundColor = 'white';
-      }
-      window.isExecuted = true;
-    `);
-  }
+    body.dataset.responsivelyCaptureBg = '1';
+    if (window.getComputedStyle(body).backgroundColor === 'rgba(0, 0, 0, 0)') {
+      body.style.backgroundColor = 'white';
+    }
+  })();`);
 
   // capturePage throws (e.g. UnknownVizError) or hands back an empty frame
   // while the guest's compositor surface is still settling — typically right
@@ -92,7 +91,7 @@ const quickScreenshot = async (arg: ScreenshotArgs): Promise<ScreenshotResult> =
   if (image === undefined) {
     return {done: false};
   }
-  const fileName = name.replaceAll('/', '-').replaceAll(':', '-');
+  const fileName = toSafeFileName(name);
   const dir = store.get('userPreferences.screenshot.saveLocation');
   const filePath = path.join(dir, `/${fileName}-${Date.now()}.jpeg`);
   await ensureDir(dir);

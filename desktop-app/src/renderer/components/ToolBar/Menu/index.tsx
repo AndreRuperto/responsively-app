@@ -26,11 +26,18 @@ const Menu = () => {
 
   return (
     <div className="relative mr-2 flex items-center" ref={ref}>
-      <Button onClick={handleFlyout} isActive={isMenuFlyoutOpen} data-testid="menu-button">
+      <Button
+        onClick={handleFlyout}
+        isActive={isMenuFlyoutOpen}
+        data-testid="menu-button"
+        aria-label="Menu"
+        aria-haspopup="dialog"
+        aria-expanded={isMenuFlyoutOpen}
+      >
         <Icon icon="carbon:overflow-menu-vertical" />
       </Button>
       <div style={{visibility: isMenuFlyoutOpen ? 'visible' : 'hidden'}}>
-        <MenuFlyout closeFlyout={onClose} />
+        <MenuFlyout isOpen={isMenuFlyoutOpen} closeFlyout={onClose} />
       </div>
     </div>
   );

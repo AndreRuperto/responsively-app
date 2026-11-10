@@ -1,4 +1,6 @@
-import {WebContents} from 'electron';
+import {WebContents, WebPreferences} from 'electron';
+import path from 'path';
+import {fileURLToPath} from 'url';
 import {matchShortcut, ShortcutChannel} from '../common/shortcuts';
 import store from '../store';
 import log from './logging';
@@ -13,7 +15,47 @@ const registeredWebviewIds = new Set<number>();
 export const isRegisteredWebview = (webContentsId: number): boolean =>
   registeredWebviewIds.has(webContentsId);
 
+const toComparablePath = (value: string): string => {
+  let filePath = value;
+  if (value.startsWith('file:')) {
+    try {
+      filePath = fileURLToPath(value);
+    } catch {
+      filePath = value.replace(/^file:\/\//, '');
+    }
+  }
+  const resolved = path.resolve(filePath);
+  return process.platform === 'win32' || process.platform === 'darwin'
+    ? resolved.toLowerCase()
+    : resolved;
+};
+
+/**
+ * Forces safe guest webPreferences regardless of what attributes the
+ * <webview> tag carried, and keeps only the app's own preload script (exact
+ * path match — a substring test would accept any file named like it).
+ */
+export const enforceGuestWebPreferences = (
+  webPreferences: WebPreferences,
+  expectedPreloadPath: string
+): {blockedPreload?: string} => {
+  webPreferences.nodeIntegration = false;
+  webPreferences.nodeIntegrationInSubFrames = false;
+  webPreferences.contextIsolation = true;
+  webPreferences.sandbox = true;
+  webPreferences.webSecurity = true;
+  webPreferences.allowRunningInsecureContent = false;
+  const preload = webPreferences.preload ?? '';
+  if (preload !== '' && toComparablePath(preload) !== toComparablePath(expectedPreloadPath)) {
+    delete webPreferences.preload;
+    return {blockedPreload: preload};
+  }
+  return {};
+};
+
 export interface WebviewSecurityDeps {
+  /** Absolute path of the only preload script guests may run. */
+  webviewPreloadPath: string;
   openInPreview: (url: string) => void;
   openExternal: (url: string) => void;
   /** Routes an app shortcut typed inside a preview back to the renderer. */
@@ -43,11 +85,9 @@ const isDuplicatePopup = (url: string): boolean => {
  */
 export const wireWebviewSecurity = (hostContents: WebContents, deps: WebviewSecurityDeps) => {
   hostContents.on('will-attach-webview', (_event, webPreferences) => {
-    webPreferences.nodeIntegration = false;
-    const preload = webPreferences.preload ?? '';
-    if (preload !== '' && !preload.includes('preload-webview')) {
-      log.warn('[webview] blocked unexpected preload script', preload);
-      delete webPreferences.preload;
+    const {blockedPreload} = enforceGuestWebPreferences(webPreferences, deps.webviewPreloadPath);
+    if (blockedPreload !== undefined) {
+      log.warn('[webview] blocked unexpected preload script', blockedPreload);
     }
   });
 

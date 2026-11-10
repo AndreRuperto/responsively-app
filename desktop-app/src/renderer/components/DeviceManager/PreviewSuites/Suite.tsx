@@ -37,6 +37,8 @@ export const Suite = ({suite: {id, name, devices}, isActive}: Props) => {
           <Button
             className="aspect-square w-16 rounded-full hover:bg-slate-500!"
             onClick={() => dispatch(setActiveSuite(id))}
+            aria-label={`Activate suite ${name}`}
+            title={`Activate suite ${name}`}
           >
             <Icon icon="mdi:eye-settings-outline" fontSize={20} />
           </Button>
@@ -46,7 +48,11 @@ export const Suite = ({suite: {id, name, devices}, isActive}: Props) => {
         <div className="flex justify-between">
           <p className="text-lg">{name}</p>
           {id !== 'default' ? (
-            <Button onClick={() => dispatch(deleteSuite(id))}>
+            <Button
+              onClick={() => dispatch(deleteSuite(id))}
+              aria-label={`Delete suite ${name}`}
+              title={`Delete suite ${name}`}
+            >
               <Icon icon="ic:twotone-delete" />
             </Button>
           ) : null}

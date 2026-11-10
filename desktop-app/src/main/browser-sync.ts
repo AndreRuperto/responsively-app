@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import BrowserSync, {BrowserSyncInstance} from 'browser-sync';
 import fs from 'fs-extra';
+import path from 'path';
 
 const DEFAULT_BROWSER_SYNC_PORT = 12719;
 
@@ -53,7 +54,8 @@ export async function initInstance(): Promise<BrowserSyncInstance> {
 
 export function watchFiles(filePath: string) {
   if (filePath && fs.existsSync(filePath)) {
-    const fileDir = filePath.substring(0, filePath.lastIndexOf('/'));
+    // Globs need forward slashes, also on Windows.
+    const fileDir = path.dirname(filePath).split(path.sep).join('/');
 
     filesWatcher = browserSyncEmbed
       // @ts-expect-error

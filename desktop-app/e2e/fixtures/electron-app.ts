@@ -5,6 +5,12 @@ import os from 'os';
 import path from 'path';
 import {ResponsivelyApp} from '../models/app';
 
+/** Pinned MCP bearer token for E2E runs (see RESPONSIVELY_MCP_TOKEN in src/common/mcp-auth.ts). */
+export const E2E_MCP_TOKEN = 'e2e-mcp-token-0123456789abcdef';
+
+/** Headers every direct HTTP call to the app's MCP server must send. */
+export const mcpAuthHeaders = {Authorization: `Bearer ${E2E_MCP_TOKEN}`};
+
 type ElectronFixtures = {
   electronApp: ElectronApplication;
   mainWindow: Page;
@@ -44,6 +50,7 @@ export const test = base.extend<{}, ElectronFixtures>({
         E2E_TEST: 'true',
         E2E_USER_DATA_DIR: userDataDir,
         RESPONSIVELY_MCP_PORT: String(mcpPort),
+        RESPONSIVELY_MCP_TOKEN: E2E_MCP_TOKEN,
       } as Record<string, string>;
       if (process.env.E2E_HEADLESS === 'true' || process.env.CI) {
         env.E2E_HEADLESS = 'true';

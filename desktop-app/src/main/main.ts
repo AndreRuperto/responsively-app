@@ -10,17 +10,13 @@
  */
 import path from 'path';
 import {app, BrowserWindow, session, shell, ipcMain} from 'electron';
+import {isSafeExternalUrl} from '../common/url';
 import cli from './cli';
 import {IPC_MAIN_CHANNELS, PROTOCOL} from '../common/constants';
 import MenuBuilder from './menu';
 import {resolveHtmlPath} from './util';
-import {
-  getBrowserSyncHost,
-  getBrowserSyncPort,
-  initInstance,
-  stopWatchFiles,
-  watchFiles,
-} from './browser-sync';
+import {getBrowserSyncHost, getBrowserSyncPort, initInstance} from './browser-sync';
+import {initFileWatchHandlers} from './file-watch';
 import store from '../store';
 import {initWebviewContextMenu} from './webview-context-menu/register';
 import {initScreenshotHandlers} from './screenshot';
@@ -29,16 +25,21 @@ import {initWebviewStorageManagerHandlers} from './webview-storage-manager';
 import {initNativeFunctionHandlers} from './native-functions';
 import {WebPermissionHandlers} from './web-permissions';
 import {initHttpBasicAuthHandlers} from './http-basic-auth';
-import {initAppMetaHandlers} from './app-meta';
-import {getMcpServerStatus, initMcpServer, setMcpServerEnabled} from './mcp';
-import {listAgentTools, setToolEntry, AgentEnv} from './mcp/agent-config';
+import {getWebviewPreloadPath, initAppMetaHandlers} from './app-meta';
+import {initMcpServer} from './mcp';
+import {initMcpIpcHandlers} from './mcp/ipc';
 import {openUrl} from './protocol-handler';
 import {AppUpdater} from './app-updater';
 import {getSavedWindowState, trackWindowState} from './window-state';
 import electronDebug from 'electron-debug';
 import log, {initCrashHandlers, initLogging} from './logging';
 import {injectHostIntoCsp} from './csp';
-import {isOpenableUrl} from './url-validation';
+import {
+  findUrlArgument,
+  isBrowserSyncUrl,
+  isOpenableUrl,
+  normalizeProtocolUrl,
+} from './url-validation';
 import {wireWebviewSecurity} from './webview-registry';
 import {getTitleBarOptions} from './titlebar';
 
@@ -51,15 +52,6 @@ let urlToOpen: string | undefined =
   cli.input[0] !== undefined && !cli.input[0].includes('electronmon') && isOpenableUrl(cli.input[0])
     ? cli.input[0]
     : undefined;
-
-const normalizeProtocolUrl = (url: string): string => {
-  let actualURL = url.replace(`${PROTOCOL}://`, '');
-  if (actualURL.indexOf('//') !== -1 && actualURL.indexOf('://') === -1) {
-    // This hack is needed because the URL from the extension is missing the colon for some reason.
-    actualURL = actualURL.replace('//', '://');
-  }
-  return actualURL;
-};
 
 // A second launch focuses the running instance instead of spawning a second
 // window (which would also silently lose the MCP/browser-sync port races).
@@ -79,13 +71,7 @@ app.on('second-instance', (_event, argv) => {
   }
   // On Windows/Linux, protocol deep links and CLI URLs arrive on the second
   // instance's argv rather than through 'open-url'.
-  const deepLink = argv.find(
-    (arg) =>
-      arg.startsWith(`${PROTOCOL}://`) ||
-      arg.startsWith('http://') ||
-      arg.startsWith('https://') ||
-      arg.startsWith('file://')
-  );
+  const deepLink = findUrlArgument(argv);
   if (deepLink !== undefined && mainWindow !== null && !mainWindow.isDestroyed()) {
     const actualURL = normalizeProtocolUrl(deepLink);
     if (isOpenableUrl(actualURL)) {
@@ -117,50 +103,13 @@ initWebviewStorageManagerHandlers();
 initNativeFunctionHandlers();
 initMcpServer(getMainWindow);
 initHttpBasicAuthHandlers(getMainWindow);
+initFileWatchHandlers();
+initMcpIpcHandlers();
 const webPermissionHandlers = WebPermissionHandlers(getMainWindow);
 
 ipcMain.on(IPC_MAIN_CHANNELS.GET_BROWSER_SYNC_PORT, (event) => {
   event.returnValue = getBrowserSyncPort();
 });
-
-ipcMain.on(IPC_MAIN_CHANNELS.START_WATCHING_FILE, async (_event, fileInfo) => {
-  let filePath = fileInfo.path.replace('file://', '');
-  if (process.platform === 'win32') {
-    filePath = filePath.replace(/^\//, '');
-  }
-  app.addRecentDocument(filePath);
-  await stopWatchFiles();
-  watchFiles(filePath);
-});
-
-ipcMain.on(IPC_MAIN_CHANNELS.STOP_WATCHER, async () => {
-  await stopWatchFiles();
-});
-
-ipcMain.handle(IPC_MAIN_CHANNELS.MCP_STATUS, async () => getMcpServerStatus());
-
-ipcMain.handle(IPC_MAIN_CHANNELS.MCP_SET_ENABLED, async (_event, {enabled}: {enabled: boolean}) =>
-  setMcpServerEnabled(enabled)
-);
-
-const agentEnv = (): AgentEnv => ({
-  homeDir: app.getPath('home'),
-  platform: process.platform,
-  appData: process.env.APPDATA,
-});
-
-ipcMain.handle(IPC_MAIN_CHANNELS.MCP_LIST_TOOLS, async () => listAgentTools(agentEnv()));
-
-ipcMain.handle(
-  IPC_MAIN_CHANNELS.MCP_SET_TOOL,
-  async (_event, {toolId, add}: {toolId: string; add: boolean}) => {
-    const result = setToolEntry(agentEnv(), toolId, add);
-    if ('error' in result) {
-      log.warn('[mcp] agent config update failed', result.error);
-    }
-    return {tools: listAgentTools(agentEnv()), result};
-  }
-);
 
 if (process.env.NODE_ENV === 'production') {
   const sourceMapSupport = require('source-map-support');
@@ -271,6 +220,11 @@ const createWindow = async () => {
         ? path.join(__dirname, 'preload.js')
         : path.join(__dirname, '../../.erb/dll/preload.js'),
       webviewTag: true,
+      // Electron's defaults, stated explicitly so a refactor can't drop them.
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
     },
   });
   if (windowState.isMaximized) {
@@ -279,6 +233,7 @@ const createWindow = async () => {
   trackWindowState(mainWindow);
   initDevtoolsHandlers(mainWindow);
   wireWebviewSecurity(mainWindow.webContents, {
+    webviewPreloadPath: getWebviewPreloadPath(),
     openInPreview: (url) => openUrl(url, getMainWindow()),
     openExternal: (url) => shell.openExternal(url),
     onShortcut: (channel) => {
@@ -286,9 +241,34 @@ const createWindow = async () => {
     },
   });
 
-  mainWindow.loadURL(
-    `${resolveHtmlPath('index.html')}${urlToOpen ? `?urlToOpen=${encodeURI(urlToOpen)}` : ''}`
-  );
+  const appUrl = resolveHtmlPath('index.html');
+  mainWindow.loadURL(`${appUrl}${urlToOpen ? `?urlToOpen=${encodeURIComponent(urlToOpen)}` : ''}`);
+
+  // The app shell must never navigate away from its own page (e.g. a link
+  // dropped onto the window); web links go to the user's browser instead.
+  const appPage = new URL(appUrl);
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    let target: URL;
+    try {
+      target = new URL(url);
+    } catch {
+      event.preventDefault();
+      return;
+    }
+    const samePage =
+      target.protocol === appPage.protocol &&
+      target.host === appPage.host &&
+      target.pathname === appPage.pathname;
+    if (samePage) {
+      return;
+    }
+    event.preventDefault();
+    if (isSafeExternalUrl(url)) {
+      shell.openExternal(url);
+    } else {
+      log.warn('[window] blocked app-shell navigation', url);
+    }
+  });
 
   const isWindows = process.platform === 'win32';
   let needsFocusFix = false;
@@ -305,8 +285,11 @@ const createWindow = async () => {
       needsFocusFix = false;
       triggeringProgrammaticBlur = true;
       setTimeout(function () {
-        mainWindow!.blur();
-        mainWindow!.focus();
+        if (mainWindow === null || mainWindow.isDestroyed()) {
+          return;
+        }
+        mainWindow.blur();
+        mainWindow.focus();
         setTimeout(function () {
           triggeringProgrammaticBlur = false;
         }, 100);
@@ -316,12 +299,18 @@ const createWindow = async () => {
 
   mainWindow.on('ready-to-show', async () => {
     if (!isBrowserSyncInitiated) {
-      await initInstance();
-      isBrowserSyncInitiated = true;
+      try {
+        await initInstance();
+        isBrowserSyncInitiated = true;
+      } catch (error) {
+        // Event mirroring and live reload degrade, but the window must show.
+        log.error('[browser-sync] failed to start', error);
+      }
     }
 
-    if (!mainWindow) {
-      throw new Error('"mainWindow" is not defined');
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      log.warn('[window] ready-to-show fired without a live window');
+      return;
     }
     if (process.env.START_MINIMIZED) {
       mainWindow.minimize();
@@ -345,12 +334,20 @@ const createWindow = async () => {
     mainWindow = null;
   });
 
-  const menuBuilder = new MenuBuilder(mainWindow, appUpdater!);
+  if (appUpdater === null) {
+    appUpdater = new AppUpdater();
+  }
+  const menuBuilder = new MenuBuilder(mainWindow, appUpdater);
   menuBuilder.buildMenu();
 
-  // Open urls in the user's browser
+  // Open web links from the app shell in the user's browser — never other
+  // schemes (file:, smb:, custom protocol handlers).
   mainWindow.webContents.setWindowOpenHandler((edata) => {
-    shell.openExternal(edata.url);
+    if (isSafeExternalUrl(edata.url)) {
+      shell.openExternal(edata.url);
+    } else {
+      log.warn('[window] blocked window.open from the app shell', edata.url);
+    }
     return {action: 'deny'};
   });
 };
@@ -362,9 +359,12 @@ app.on('open-url', async (event, url) => {
     return;
   }
   if (mainWindow == null) {
-    // Will be handled by opened window
+    // Will be handled by the window once it opens. Before 'ready' the
+    // whenReady() handler creates that window; creating it here would fail.
     urlToOpen = actualURL;
-    await createWindow();
+    if (app.isReady()) {
+      await createWindow();
+    }
     return;
   }
   windowShownOnOpen = false;
@@ -384,7 +384,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('certificate-error', (event, _, url, __, ___, callback) => {
-  if (url.indexOf(getBrowserSyncHost()) !== -1) {
+  if (isBrowserSyncUrl(url, getBrowserSyncHost())) {
     event.preventDefault();
     return callback(true);
   }
@@ -396,7 +396,9 @@ app
   .whenReady()
   .then(() => {
     wireSessionOnce();
-    appUpdater = new AppUpdater();
+    if (appUpdater === null) {
+      appUpdater = new AppUpdater();
+    }
     createWindow();
     app.on('activate', () => {
       // On macOS it's common to re-create a window in the app when the

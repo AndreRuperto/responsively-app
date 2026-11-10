@@ -1,4 +1,5 @@
 import {BrowserWindow, MenuItemConstructorOptions} from 'electron';
+import {IPC_MAIN_CHANNELS} from '../../common/constants';
 
 const isMac = process.platform === 'darwin';
 const isDev = process.env.NODE_ENV === 'development' || process.env.DEBUG_PROD === 'true';
@@ -27,7 +28,7 @@ const getReloadMenu = (mainWindow: BrowserWindow): MenuItemConstructorOptions =>
       mainWindow.webContents.reload();
       return;
     }
-    mainWindow.webContents.send('reload', {});
+    mainWindow.webContents.send(IPC_MAIN_CHANNELS.RELOAD, {});
   },
 });
 
@@ -35,7 +36,7 @@ const getReloadIgnoringCacheMenu = (mainWindow: BrowserWindow): MenuItemConstruc
   label: 'Reload Ignoring Cache',
   accelerator: 'CommandOrControl+Shift+R',
   click: () => {
-    mainWindow.webContents.send('reload', {ignoreCache: true});
+    mainWindow.webContents.send(IPC_MAIN_CHANNELS.RELOAD, {ignoreCache: true});
   },
 });
 

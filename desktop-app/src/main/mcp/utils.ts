@@ -1,4 +1,5 @@
 import {DEFAULT_MCP_PORT, MCP_PORT_ENV_VAR} from '../../common/mcp';
+import {PREVIEW_PROTOCOLS, withDefaultProtocol} from '../../common/url';
 
 export const resolveMcpPort = (env: NodeJS.ProcessEnv = process.env): number => {
   const raw = env[MCP_PORT_ENV_VAR];
@@ -12,23 +13,15 @@ export const resolveMcpPort = (env: NodeJS.ProcessEnv = process.env): number => 
   return port;
 };
 
-const ALLOWED_PROTOCOLS = ['http:', 'https:', 'file:'];
-
 /**
  * Mirrors the AddressBar behavior: bare addresses get https:// prepended
- * (http:// for localhost). Only http(s) and file URLs are allowed.
+ * (http:// for local dev hosts). Only http(s) and file URLs are allowed —
+ * file: is safe to keep because every MCP request is authenticated.
  */
 export const normalizeUrl = (input: string): string => {
-  let url = input.trim();
+  const url = withDefaultProtocol(input);
   if (url === '') {
     throw new Error('URL must not be empty');
-  }
-  // A colon followed by a digit is a host:port (localhost:3000), not a scheme.
-  const hasExplicitScheme = url.includes('://') || /^[a-z][a-z0-9+.-]*:(?![0-9])/i.test(url);
-  if (!hasExplicitScheme) {
-    const protocol =
-      url.indexOf('localhost') !== -1 || url.indexOf('127.0.0.1') !== -1 ? 'http://' : 'https://';
-    url = protocol + url;
   }
   let parsed: URL;
   try {
@@ -36,7 +29,7 @@ export const normalizeUrl = (input: string): string => {
   } catch {
     throw new Error(`Invalid URL: ${input}`);
   }
-  if (!ALLOWED_PROTOCOLS.includes(parsed.protocol)) {
+  if (!PREVIEW_PROTOCOLS.includes(parsed.protocol)) {
     throw new Error(
       `Unsupported URL scheme "${parsed.protocol}" — only http, https and file URLs are allowed`
     );

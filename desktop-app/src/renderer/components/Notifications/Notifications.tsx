@@ -54,7 +54,7 @@ const Row = ({
           onClick={() =>
             window.electron.ipcRenderer.sendMessage(IPC_MAIN_CHANNELS.OPEN_EXTERNAL, {url: link})
           }
-          className="mt-1 text-[11.5px] font-bold text-accent hover:underline focus:outline-none"
+          className="mt-1 text-[11.5px] font-bold text-accent hover:underline focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           {linkText}
         </button>
@@ -93,7 +93,7 @@ const Notifications = () => {
         <button
           type="button"
           onClick={() => openSponsorPage('notifications-panel')}
-          className="h-6 rounded-full border border-heart px-[10px] text-[11px] font-bold text-heart transition-colors hover:bg-heart-soft focus:outline-none"
+          className="h-6 rounded-full border border-heart px-[10px] text-[11px] font-bold text-heart transition-colors hover:bg-heart-soft focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
         >
           <span className="pointer-events-none contents">Sponsor</span>
         </button>

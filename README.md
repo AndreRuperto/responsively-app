@@ -23,6 +23,10 @@
     <img src="https://img.shields.io/badge/Available%20on-xs%3Acode-blue?style=?style=flat&logo=appveyor&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAAZQTFRF////////VXz1bAAAAAJ0Uk5T/wDltzBKAAAAlUlEQVR42uzXSwqAMAwE0Mn9L+3Ggtgkk35QwcnSJo9S+yGwM9DCooCbgn4YrJ4CIPUcQF7/XSBbx2TEz4sAZ2q1RAECBAiYBlCtvwN+KiYAlG7UDGj59MViT9hOwEqAhYCtAsUZvL6I6W8c2wcbd+LIWSCHSTeSAAECngN4xxIDSK9f4B9t377Wd7H5Nt7/Xz8eAgwAvesLRjYYPuUAAAAASUVORK5CYII=" alt="XS:Code">
   </a>
 
+  <a href="https://github.com/responsively-org/responsively-app/actions/workflows/test.yml" target="_blank">
+    <img src="https://github.com/responsively-org/responsively-app/actions/workflows/test.yml/badge.svg?branch=main" alt="Test status">
+  </a>
+
   <a href="https://github.com/responsively-org/responsively-app/issues" target="_blank">
     <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat" alt="PRs Welcome">
   </a>
@@ -54,12 +58,16 @@
 
 ## Features
 
-1. Mirrored User-interactions across all devices.
-2. Customizable preview layout to suit all your needs.
-3. One handy elements inspector for all devices in preview.
-4. 30+ built-in device profiles with the option to add custom devices.
-5. One-click screenshots on all your devices.
-6. Hot reloading is supported for developers.
+1. Mirrored user interactions (scroll, click, typing, navigation) across all devices.
+2. Flexible preview layouts — column, flex, masonry, individual and a free-form **canvas** you can pan, zoom and arrange device frames on (each suite remembers its own arrangement).
+3. **Present mode** — hide all chrome for demos and screen shares.
+4. **Device manager** with 30+ built-in device profiles, custom devices and preview **suites** to switch between device sets.
+5. One handy elements inspector for all devices in preview.
+6. One-click screenshots — quick or full-page, per device or all at once.
+7. Trackpad pinch zoom in every layout, device bezels and color-scheme / color-blindness simulation.
+8. Dark and light **themes**.
+9. A built-in **MCP server** so AI coding agents (Claude Code, Cursor, Codex…) can drive the app — see [below](#mcp-server-ai-coding-agents).
+10. Hot reloading is supported for developers.
 
 Please visit the website to learn more about the application - https://responsively.app
 
@@ -85,13 +93,7 @@ or [`winget`](https://github.com/microsoft/winget-cli):
 winget install ResponsivelyApp
 ```
 
-Linux users using an RPM Package Manager can use `rpm`
-
-```bash
-sudo rpm -i https://github.com/responsively-org/responsively-app/releases/download/v[VERSION]/Responsively-App-[VERSION].x86_64.rpm
-```
-
-otherwise, download an AppImage from [the releases page](https://github.com/responsively-org/responsively-app/releases)
+Linux users can download the AppImage from [the releases page](https://github.com/responsively-org/responsively-app/releases).
 
 Follow us on Twitter for future updates - [![Twitter Follow](https://img.shields.io/twitter/follow/ResponsivelyApp?style=social)](https://x.com/ResponsivelyApp)
 
@@ -118,7 +120,7 @@ Or add to Cursor's `.cursor/mcp.json`:
 ```json
 {
   "mcpServers": {
-    "responsively": {"command": "npx", "args": ["-y", "@responsively/mcp"]}
+    "responsively": { "command": "npx", "args": ["-y", "@responsively/mcp"] }
   }
 }
 ```
@@ -127,35 +129,38 @@ Or add to Cursor's `.cursor/mcp.json`:
 
 Available tools:
 
-| Tool | Description |
-| --- | --- |
-| `get_app_state` | Current URL, page title, layout, zoom and active devices |
-| `navigate` | Load a URL in all device previews (waits for the page to load) |
-| `list_devices` | Full device catalog, including custom devices |
-| `set_active_devices` | Change which devices are previewed, by id or name |
-| `screenshot` | Capture one or all device previews as JPEG images |
-| `read_page` | Read a preview's page text and interactive elements with CSS selectors |
-| `click` | Click an element (trusted mouse event; mirrors across previews) |
-| `type_text` | Type into a form field with real keystrokes, optionally press Enter |
+| Tool                 | Description                                                            |
+| -------------------- | ---------------------------------------------------------------------- |
+| `get_app_state`      | Current URL, page title, layout, zoom and active devices               |
+| `navigate`           | Load a URL in all device previews (waits for the page to load)         |
+| `list_devices`       | Full device catalog, including custom devices                          |
+| `set_active_devices` | Change which devices are previewed, by id or name                      |
+| `screenshot`         | Capture one or all device previews as JPEG images                      |
+| `read_page`          | Read a preview's page text and interactive elements with CSS selectors |
+| `click`              | Click an element (trusted mouse event; mirrors across previews)        |
+| `type_text`          | Type into a form field with real keystrokes, optionally press Enter    |
 
 Screenshots capture the visible viewport and are downscaled to at most 1000px wide.
 
 <details>
 <summary>Advanced configuration</summary>
 
-The app's MCP server listens on `http://127.0.0.1:12720/mcp` (localhost only) whenever the app is running. If your MCP client can't run npx, connect to it directly — but you'll need to have the app running yourself:
+The app's MCP server listens on `http://127.0.0.1:12720/mcp` (localhost only) whenever the app is running. Every request must carry the per-install bearer token stored in the app's user-data folder (`mcp-token`); the `npx @responsively/mcp` bridge reads it automatically. Requests from web pages (anything sending an `Origin` header) are refused.
+
+If your MCP client can't run npx, connect to it directly — you'll need to have the app running yourself. Use **Copy auth header** in the app's MCP panel to get the header:
 
 ```bash
-claude mcp add --transport http responsively http://127.0.0.1:12720/mcp
+claude mcp add --transport http responsively http://127.0.0.1:12720/mcp --header "Authorization: Bearer <token>"
 ```
 
 Environment variables understood by `@responsively/mcp`:
 
-| Variable | Purpose |
-| --- | --- |
-| `RESPONSIVELY_APP_PATH` | Path to a custom app install (auto-detected otherwise) |
-| `RESPONSIVELY_MCP_PORT` | Port of the app's MCP server (default `12720`) |
-| `RESPONSIVELY_MCP_BRIDGE` | Direct path to a bridge `cli.js` (development override) |
+| Variable                  | Purpose                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `RESPONSIVELY_APP_PATH`   | Path to a custom app install (auto-detected otherwise)                                                     |
+| `RESPONSIVELY_MCP_PORT`   | Port of the app's MCP server (default `12720`)                                                             |
+| `RESPONSIVELY_MCP_TOKEN`  | Pins the MCP bearer token (min. 16 chars) for both the app and the bridge, instead of the `mcp-token` file |
+| `RESPONSIVELY_MCP_BRIDGE` | Direct path to a bridge `cli.js` (development override)                                                    |
 
 Linux note: the app ships as an AppImage, so launch it once before first agent use — that's how the CLI learns where it lives.
 
@@ -170,6 +175,7 @@ If you face any problems while using the application, please open an issue here 
 Here is the roadmap of the desktop app - https://github.com/responsively-org/responsively-app/projects/
 
 ## Gold sponsors 🥇
+
 <table style="width: 100%; border: none;" cellspacing="0" cellpadding="0" border="0" align="center" id="sponsors">
   <tr>
     <td style="border: none;"><a href="https://www.testmuai.com/?utm_medium=sponsor&utm_source=responsively-app" target="_blank">
@@ -183,8 +189,6 @@ Here is the roadmap of the desktop app - https://github.com/responsively-org/res
   </a></td>
   </tr>
 </table>
-
-
 
 [Become a sponsor and have your company logo here](https://opencollective.com/responsively)
 

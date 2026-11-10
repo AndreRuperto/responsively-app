@@ -26,6 +26,7 @@ export interface OpenUrlArgs {
 }
 
 export const IPC_MAIN_CHANNELS = {
+  RELOAD: 'reload',
   APP_META: 'app-meta',
   PERMISSION_REQUEST: 'permission-request',
   PERMISSION_RESPONSE: 'permission-response',

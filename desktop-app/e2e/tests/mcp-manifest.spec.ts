@@ -2,7 +2,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import fs from 'fs';
 import path from 'path';
-import {expect, test} from '../fixtures/electron-app';
+import {expect, mcpAuthHeaders, test} from '../fixtures/electron-app';
 
 const MANIFEST_PATH = path.join(
   __dirname,
@@ -31,7 +31,9 @@ test('bundled MCP manifest matches the live tools/list', async ({mainWindow, mcp
 
   const client = new Client({name: 'manifest-drift-check', version: '1.0.0'});
   await client.connect(
-    new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`))
+    new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${mcpPort}/mcp`), {
+      requestInit: {headers: mcpAuthHeaders},
+    })
   );
   const {tools: liveTools} = await client.listTools();
   await client.close();

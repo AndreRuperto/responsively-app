@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import cx from 'classnames';
+import {Icon} from '@iconify/react';
 
 export interface HistoryItem {
   title: string;
@@ -11,6 +12,31 @@ interface Props {
   match: string;
   onEnter: (url?: string) => void;
 }
+
+/**
+ * The site's own /favicon.ico. History is never sent to a third-party favicon
+ * service; non-http(s) entries (file://, …) just get the generic icon.
+ */
+export const faviconUrl = (url: string): string | null => {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    return `${parsed.origin}/favicon.ico`;
+  } catch {
+    return null;
+  }
+};
+
+const Favicon = ({url}: {url: string}) => {
+  const src = faviconUrl(url);
+  const [failed, setFailed] = useState(false);
+  if (src == null || failed) {
+    return <Icon icon="mdi:web" className="w-4" aria-hidden />;
+  }
+  return <img src={src} className="w-4 rounded-md" alt="" onError={() => setFailed(true)} />;
+};
 
 const SuggestionList = ({match, onEnter}: Props) => {
   const [activeIndex, setActiveIndex] = useState<number>(0);
@@ -68,11 +94,7 @@ const SuggestionList = ({match, onEnter}: Props) => {
           key={url}
         >
           <span>
-            <img
-              src={`https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${url}&size=64`}
-              className="w-4 rounded-md"
-              alt="favicon"
-            />
+            <Favicon url={url} />
           </span>
           <span className="flex flex-row gap-1 overflow-hidden">
             <span className="overflow-hidden text-ellipsis whitespace-nowrap">{title}</span>-

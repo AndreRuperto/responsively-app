@@ -42,6 +42,8 @@ const BookmarkListButton = ({
           setCurrentBookmark(bookmark);
           setOpenFlyout(true);
         }}
+        aria-label={`Edit bookmark ${bookmark.name}`}
+        title="Edit bookmark"
       >
         <Icon icon="ic:sharp-edit" />
       </button>

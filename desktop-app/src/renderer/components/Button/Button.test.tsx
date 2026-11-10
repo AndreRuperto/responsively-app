@@ -38,6 +38,18 @@ describe('Button Component', () => {
     vi.useRealTimers();
   });
 
+  it('clears the confirmation timer on unmount', () => {
+    vi.useFakeTimers();
+    const {rerender, unmount} = render(<Button isLoading>Click me</Button>);
+    rerender(<Button isLoading={false}>Click me</Button>);
+    expect(vi.getTimerCount()).toBe(1);
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
   it('applies primary button styles', () => {
     render(<Button isPrimary>Click me</Button>);
     const buttonElement = screen.getByRole('button', {name: /click me/i});

@@ -115,7 +115,11 @@ const DeviceLabel = ({
           {device.width}x{device.height}
         </span>
       </div>
-      <Button onClick={() => onShowDeviceDetails(device)}>
+      <Button
+        onClick={() => onShowDeviceDetails(device)}
+        aria-label={`${device.isCustom ? 'Edit' : 'Show details for'} ${device.name}`}
+        title={device.isCustom ? 'Edit device' : 'Device details'}
+      >
         <Icon icon={device.isCustom ? 'ic:baseline-edit' : 'ic:baseline-info'} />
       </Button>
     </div>

@@ -67,6 +67,7 @@ const DeviceCard = ({device, isMember, isLastMember, onToggle, onEdit}: Props) =
           <button
             type="button"
             title="Edit device"
+            aria-label="Edit device"
             onClick={onEdit}
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[13px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           >

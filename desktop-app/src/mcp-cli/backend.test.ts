@@ -13,8 +13,17 @@ interface FakeApp {
 
 const running: FakeApp[] = [];
 
-const startFakeApp = async (name = 'responsively', port = 0): Promise<FakeApp> => {
+const startFakeApp = async (
+  name = 'responsively',
+  port = 0,
+  requiredToken?: string
+): Promise<FakeApp> => {
   const httpServer = http.createServer(async (req, res) => {
+    if (requiredToken !== undefined && req.headers.authorization !== `Bearer ${requiredToken}`) {
+      res.writeHead(401, {'Content-Type': 'application/json'});
+      res.end(JSON.stringify({error: 'Unauthorized'}));
+      return;
+    }
     const server = new McpServer({name, version: '0.0.1-test'});
     server.registerTool(
       'echo',
@@ -71,6 +80,19 @@ afterEach(async () => {
 });
 
 describe('mcp-cli backend', () => {
+  it('sends the app token as a bearer header', async () => {
+    const app = await startFakeApp('responsively', 0, 'test-token-0123456789');
+    const backend = createBackend({port: app.port, getToken: () => 'test-token-0123456789'});
+    expect(await backend.getIfRunning()).not.toBeNull();
+    await backend.invalidate();
+  });
+
+  it('does not connect when the token is wrong', async () => {
+    const app = await startFakeApp('responsively', 0, 'test-token-0123456789');
+    const backend = createBackend({port: app.port, getToken: () => 'wrong-token-0123456789'});
+    expect(await backend.getIfRunning()).toBeNull();
+  });
+
   it('finds a running Responsively backend', async () => {
     const app = await startFakeApp();
     const backend = createBackend({port: app.port});

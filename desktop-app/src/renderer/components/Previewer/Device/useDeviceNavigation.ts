@@ -47,10 +47,14 @@ const useDeviceNavigation = ({ref, isPrimary, webviewReady, address}: Params): N
       if (isPrimary) {
         isNavigatingFromAddressBar.current = true;
       }
-      window.electron.ipcRenderer.invoke<LoadURLInWebviewArgs, LoadURLInWebviewResult>(
-        IPC_MAIN_CHANNELS.LOAD_URL_IN_WEBVIEW,
-        {webContentsId: webview.getWebContentsId(), url: address}
-      );
+      window.electron.ipcRenderer
+        .invoke<LoadURLInWebviewArgs, LoadURLInWebviewResult>(
+          IPC_MAIN_CHANNELS.LOAD_URL_IN_WEBVIEW,
+          {webContentsId: webview.getWebContentsId(), url: address}
+        )
+        .catch((err) => {
+          console.error('Error loading URL', err);
+        });
     } catch (err) {
       console.error('Error loading URL', err);
     }
@@ -138,11 +142,9 @@ const useDeviceNavigation = ({ref, isPrimary, webviewReady, address}: Params): N
       }
     };
 
-    window.electron.ipcRenderer.on<ReloadArgs>('reload', reloadHandler);
+    const unsubscribe = window.electron.ipcRenderer.on<ReloadArgs>('reload', reloadHandler);
 
-    return () => {
-      window.electron.ipcRenderer.removeListener('reload', reloadHandler);
-    };
+    return () => unsubscribe?.();
   }, [ref]);
 
   // Toolbar pub/sub: reload/home for everyone; back/forward/storage only on the
