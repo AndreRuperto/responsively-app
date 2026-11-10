@@ -5,6 +5,7 @@ import reducer, {
   hideSupportForever,
   setAppView,
   setDarkMode,
+  setDeviceToolsHidden,
   setPresenting,
   setSupportShownAt,
   setWhatsNewSeen,
@@ -18,8 +19,16 @@ describe('ui slice', () => {
       appView: 'BROWSER',
       menuFlyout: false,
       isPresenting: false,
+      deviceToolsHidden: false,
       announcements: {seenVersion: null, supportShownAt: null, supportHidden: false},
     });
+  });
+
+  it('setDeviceToolsHidden collapses and restores the device tools', () => {
+    let state = reducer(undefined, setDeviceToolsHidden(true));
+    expect(state.deviceToolsHidden).toBe(true);
+    state = reducer(state, setDeviceToolsHidden(false));
+    expect(state.deviceToolsHidden).toBe(false);
   });
 
   it('setDarkMode updates state', () => {

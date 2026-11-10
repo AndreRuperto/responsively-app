@@ -7,7 +7,7 @@ import {setDesignOverlay} from './features/design-overlay';
 import {addSuite, deleteSuite, setSuiteDevices, DEFAULT_SUITE} from './features/device-manager';
 import {setDockPosition} from './features/devtools';
 import {setAddress, setLayout, toggleCanvasOption, zoomIn, zoomOut} from './features/renderer';
-import {setDarkMode} from './features/ui';
+import {setDarkMode, setDeviceToolsHidden} from './features/ui';
 
 const setMock = () => window.electron.store.set as Mock;
 const sendMessageMock = () => window.electron.ipcRenderer.sendMessage as Mock;
@@ -21,6 +21,13 @@ describe('persistence middleware', () => {
     const store = createAppStore();
     store.dispatch(setDarkMode(false));
     expect(setMock()).toHaveBeenCalledWith('ui.darkMode', false);
+    expect(setMock()).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists the collapsed device tools under their own key', () => {
+    const store = createAppStore();
+    store.dispatch(setDeviceToolsHidden(true));
+    expect(setMock()).toHaveBeenCalledWith('ui.deviceToolsHidden', true);
     expect(setMock()).toHaveBeenCalledTimes(1);
   });
 

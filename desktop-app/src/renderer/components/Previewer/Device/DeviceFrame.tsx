@@ -54,6 +54,11 @@ interface Props {
   /** Callback ref — never a ref object (see Device for why). */
   webviewRef: (element: Electron.WebviewTag | null) => void;
   toolbar: ReactNode;
+  /**
+   * Collapse control for the tool pill (grid layouts only). The pill itself
+   * is passed as `toolbar`, already null while collapsed.
+   */
+  toolsToggle?: {hidden: boolean; onToggle: () => void};
 }
 
 /**
@@ -84,6 +89,7 @@ const DeviceFrame = ({
   initialSrc,
   webviewRef,
   toolbar,
+  toolsToggle,
 }: Props) => {
   const scaledHeight = height * zoomfactor;
   const scaledWidth = width * zoomfactor;
@@ -244,6 +250,21 @@ const DeviceFrame = ({
         ) : null}
         <span className="flex-1" />
         {navigation.loading ? <Spinner spinnerHeight={20} /> : null}
+        {toolsToggle !== undefined ? (
+          <button
+            type="button"
+            data-testid="toggle-device-tools"
+            title={toolsToggle.hidden ? 'Show device tools' : 'Hide device tools'}
+            aria-label={toolsToggle.hidden ? 'Show device tools' : 'Hide device tools'}
+            aria-expanded={!toolsToggle.hidden}
+            onClick={toolsToggle.onToggle}
+            className="flex h-5 w-5 shrink-0 items-center justify-center self-center rounded-[5px] text-[14px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+          >
+            <span className="pointer-events-none contents">
+              <Icon icon={toolsToggle.hidden ? 'lucide:wrench' : 'lucide:chevron-up'} />
+            </span>
+          </button>
+        ) : null}
       </div>
       {toolbar}
       <div className="flex gap-4">

@@ -24,6 +24,8 @@ export interface UIState {
   menuFlyout: boolean;
   /** Present mode: chrome hidden, canvas full-bleed (session state). */
   isPresenting: boolean;
+  /** Per-device tool pills collapsed in the grid layouts (persisted). */
+  deviceToolsHidden: boolean;
   announcements: AnnouncementsState;
 }
 
@@ -34,6 +36,7 @@ const initialState: UIState = {
   appView: APP_VIEWS.BROWSER,
   menuFlyout: false,
   isPresenting: false,
+  deviceToolsHidden: false,
   announcements: {seenVersion: null, supportShownAt: null, supportHidden: false},
 };
 
@@ -53,6 +56,9 @@ export const uiSlice = createSlice({
     setPresenting: (state, action: PayloadAction<boolean>) => {
       state.isPresenting = action.payload;
     },
+    setDeviceToolsHidden: (state, action: PayloadAction<boolean>) => {
+      state.deviceToolsHidden = action.payload;
+    },
     setWhatsNewSeen: (state, action: PayloadAction<string>) => {
       state.announcements.seenVersion = action.payload;
     },
@@ -71,6 +77,7 @@ export const {
   setAppView,
   closeMenuFlyout,
   setPresenting,
+  setDeviceToolsHidden,
   setWhatsNewSeen,
   setSupportShownAt,
   hideSupportForever,
@@ -80,6 +87,7 @@ export const selectDarkMode = (state: RootState) => state.ui.darkMode;
 export const selectAppView = (state: RootState) => state.ui.appView;
 export const selectMenuFlyout = (state: RootState) => state.ui.menuFlyout;
 export const selectIsPresenting = (state: RootState) => state.ui.isPresenting;
+export const selectDeviceToolsHidden = (state: RootState) => state.ui.deviceToolsHidden;
 export const selectAnnouncements = (state: RootState) => state.ui.announcements;
 
 export default uiSlice.reducer;

@@ -23,7 +23,12 @@ import {
   selectRulerEnabled,
   setRuler,
 } from '../../../store/features/ruler';
-import {selectDarkMode, selectIsPresenting} from '../../../store/features/ui';
+import {
+  selectDarkMode,
+  selectDeviceToolsHidden,
+  selectIsPresenting,
+  setDeviceToolsHidden,
+} from '../../../store/features/ui';
 import useKeyboardShortcut, {
   SHORTCUT_CHANNEL,
 } from '../../KeyboardShortcutsManager/useKeyboardShortcut';
@@ -50,6 +55,7 @@ const Device = ({isPrimary, device, setIndividualDevice}: Props) => {
   const layout = useSelector(selectLayout);
   const canvasOptions = useSelector(selectCanvasOptions);
   const isPresenting = useSelector(selectIsPresenting);
+  const deviceToolsHidden = useSelector(selectDeviceToolsHidden);
   const dispatch = useDispatch();
   const [activeSimulation, setActiveSimulation] = useState<string | undefined>(undefined);
   const [flashing, setFlashing] = useState<boolean>(false);
@@ -217,6 +223,17 @@ const Device = ({isPrimary, device, setIndividualDevice}: Props) => {
     [width, height]
   );
 
+  const toolsToggle = useMemo(
+    () =>
+      isCanvasLayout
+        ? undefined
+        : {
+            hidden: deviceToolsHidden,
+            onToggle: () => dispatch(setDeviceToolsHidden(!deviceToolsHidden)),
+          },
+    [isCanvasLayout, deviceToolsHidden, dispatch]
+  );
+
   const isRestrictedMinimumDeviceSize =
     device.width < 400 && zoomfactor < 0.6 && !isDeviceRotationEnabled;
 
@@ -243,9 +260,12 @@ const Device = ({isPrimary, device, setIndividualDevice}: Props) => {
       flashing={flashing}
       initialSrc={initialAddress.current}
       webviewRef={setWebviewRef}
+      // The grid pill can be collapsed (one setting for every device); the
+      // canvas pill already only shows for the focused frame.
+      toolsToggle={toolsToggle}
       // Present mode is pure content — no per-device pills.
       toolbar={
-        isPresenting && isCanvasLayout ? null : (
+        (isPresenting && isCanvasLayout) || (!isCanvasLayout && deviceToolsHidden) ? null : (
           <Toolbar
             getWebview={getWebview}
             device={device}

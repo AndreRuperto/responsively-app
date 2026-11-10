@@ -47,6 +47,7 @@ export const buildPreloadedState = () => {
       appView: 'BROWSER' as const,
       menuFlyout: false,
       isPresenting: false,
+      deviceToolsHidden: Boolean(store.get('ui.deviceToolsHidden')),
       announcements: {
         seenVersion: (store.get('ui.announcements.seenVersion') as string | undefined) ?? null,
         supportShownAt:

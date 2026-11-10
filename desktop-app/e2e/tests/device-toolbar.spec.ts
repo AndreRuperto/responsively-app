@@ -160,6 +160,30 @@ test.describe('Device Toolbar', () => {
     expect(await app.webviews.count()).toBeGreaterThanOrEqual(1);
   });
 
+  test('device tools collapse for every device and come back', async ({app}) => {
+    await app.dismissModals();
+    await app.page.getByTestId('layout-FLEX').click();
+
+    const pills = app.page.getByTestId('device-pill');
+    const toggle = app.page.getByTestId('toggle-device-tools').first();
+    await expect(pills.first()).toBeAttached();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await toggle.click();
+    await expect(pills).toHaveCount(0);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveAttribute('title', 'Show device tools');
+    // Persisted so the choice survives restarts.
+    const persisted = () =>
+      app.page.evaluate(() => (window as any).electron.store.get('ui.deviceToolsHidden'));
+    await expect.poll(persisted).toBe(true);
+
+    await toggle.click();
+    await expect(pills.first()).toBeAttached();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(persisted).toBe(false);
+  });
+
   test('design overlay toggles a grid overlay with adjustable opacity', async ({app}) => {
     await app.dismissModals();
     await app.page.locator('[data-testid="layout-FLEX"]').click();

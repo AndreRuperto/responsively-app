@@ -28,6 +28,10 @@ const schema = {
         enum: Object.values(PREVIEW_LAYOUTS),
         default: PREVIEW_LAYOUTS.FLEX,
       },
+      deviceToolsHidden: {
+        type: 'boolean',
+        default: false,
+      },
       announcements: {
         type: 'object',
         properties: {
