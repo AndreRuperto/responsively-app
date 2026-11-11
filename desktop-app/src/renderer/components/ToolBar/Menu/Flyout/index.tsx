@@ -9,6 +9,7 @@ import {selectDockPosition, setDockPosition} from 'renderer/store/features/devto
 import {APP_VIEWS, setAppView} from 'renderer/store/features/ui';
 import ShortcutsModal from '../../Shortcuts/ShortcutsModal';
 import Bookmark from './Bookmark';
+import HistoryPanel from './History/HistoryPanel';
 import {SettingsContent} from './Settings/SettingsContent';
 
 interface MenuItemProps {
@@ -44,6 +45,7 @@ const MenuFlyout = ({isOpen, closeFlyout}: Props) => {
   const dockPosition = useSelector(selectDockPosition);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const {onKeyDown} = useFlyoutFocus({isOpen, onClose: closeFlyout, containerRef: panelRef});
 
@@ -84,11 +86,11 @@ const MenuFlyout = ({isOpen, closeFlyout}: Props) => {
           }}
         />
         <MenuItem
-          icon="carbon:trash-can"
-          label="Clear browsing history"
+          icon="lucide:history"
+          label="History"
           onClick={() => {
-            window.electron.store.set('history', []);
             closeFlyout();
+            setIsHistoryOpen(true);
           }}
         />
         <Bookmark />
@@ -111,6 +113,9 @@ const MenuFlyout = ({isOpen, closeFlyout}: Props) => {
       </div>
       <Modal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} title="Settings">
         <SettingsContent onClose={() => setIsSettingsOpen(false)} />
+      </Modal>
+      <Modal isOpen={isHistoryOpen} onClose={() => setIsHistoryOpen(false)} title="History">
+        <HistoryPanel onClose={() => setIsHistoryOpen(false)} />
       </Modal>
       <ShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
     </>

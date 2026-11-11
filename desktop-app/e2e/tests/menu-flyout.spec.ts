@@ -33,17 +33,70 @@ test.describe('Menu Flyout', () => {
     await app.closeMenuFlyout();
   });
 
-  test('clear browsing history empties the stored history', async ({app}) => {
+  test('history panel lists, searches, opens and removes visited pages', async ({
+    app,
+    testServerUrl,
+  }) => {
+    await app.dismissModals();
+    const now = Date.now();
+    const pageUrl = `${testServerUrl}/test-page.html`;
+    await app.page.evaluate(({entries}) => (window as any).electron.store.set('history', entries), {
+      entries: [
+        {url: pageUrl, title: 'Local test page', lastVisited: now - 60_000},
+        {url: 'https://example.com/', title: 'Example Domain', lastVisited: now - 120_000},
+        {url: 'https://old.example.org/', title: 'Old visit', lastVisited: now - 3 * 86_400_000},
+      ],
+    });
+
+    await app.openMenuFlyout();
+    await app.page.getByRole('button', {name: 'History', exact: true}).click();
+    const panel = app.page.getByTestId('history-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel.getByTestId('history-item')).toHaveCount(3);
+    await expect(panel.getByRole('region', {name: 'Today'})).toBeVisible();
+
+    // Search narrows the list on title or url.
+    const search = panel.getByRole('searchbox', {name: 'Search history'});
+    await expect(search).toBeFocused();
+    await search.fill('example.com');
+    await expect(panel.getByTestId('history-item')).toHaveCount(1);
+    await search.fill('');
+
+    // Removing one entry updates the list and the store.
+    await panel.getByRole('button', {name: 'Remove Example Domain from history'}).click();
+    await expect(panel.getByTestId('history-item')).toHaveCount(2);
+    const stored = await app.page.evaluate(() =>
+      (window as any).electron.store.get('history').map((entry: {url: string}) => entry.url)
+    );
+    expect(stored).toEqual([pageUrl, 'https://old.example.org/']);
+
+    // Clicking an entry opens it and closes the panel.
+    await panel.getByRole('button', {name: 'Open Local test page'}).click();
+    await expect(panel).toBeHidden();
+    await expect(app.addressBar).toHaveValue(pageUrl);
+  });
+
+  test('clearing history from the panel asks first, then empties the store', async ({app}) => {
     await app.dismissModals();
     await app.page.evaluate(() => {
+      // Legacy/partial entries (no title or timestamp) must still render.
       (window as any).electron.store.set('history', [{url: 'https://example.com'}]);
     });
 
     await app.openMenuFlyout();
-    await app.page.getByText('Clear browsing history').click();
+    await app.page.getByRole('button', {name: 'History', exact: true}).click();
+    const panel = app.page.getByTestId('history-panel');
+    await expect(panel.getByTestId('history-item')).toHaveCount(1);
+    await expect(panel).not.toContainText('Invalid Date');
 
+    await panel.getByRole('button', {name: 'Clear history'}).click();
+    await panel.getByRole('button', {name: 'Clear all history'}).click();
+    await expect(panel).toContainText('No history yet');
     const history = await app.page.evaluate(() => (window as any).electron.store.get('history'));
     expect(history).toEqual([]);
+
+    await app.page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
   });
 
   test('bookmarks section is visible', async ({app}) => {

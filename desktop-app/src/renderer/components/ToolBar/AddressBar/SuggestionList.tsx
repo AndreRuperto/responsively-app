@@ -29,7 +29,7 @@ export const faviconUrl = (url: string): string | null => {
   }
 };
 
-const Favicon = ({url}: {url: string}) => {
+export const Favicon = ({url}: {url: string}) => {
   const src = faviconUrl(url);
   const [failed, setFailed] = useState(false);
   if (src == null || failed) {
