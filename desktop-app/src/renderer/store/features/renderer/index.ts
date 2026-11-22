@@ -19,9 +19,14 @@ export interface RendererState {
 
 export const zoomSteps = [0.25, 0.33, 0.5, 0.55, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 
-// Canvas world zoom (design: 0.25–1.25, default 0.9). Distinct from the
-// per-device zoomFactor, which scales the devices themselves.
-export const canvasZoomSteps = [0.25, 0.33, 0.5, 0.55, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25];
+// Canvas world zoom (0.25–2, default 0.9), the same top end as the grid
+// layouts: 1.25 left small phones too small to read on the canvas. Distinct
+// from the per-device zoomFactor, which scales the devices themselves.
+export const canvasZoomSteps = [
+  0.25, 0.33, 0.5, 0.55, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2,
+];
+export const MIN_CANVAS_ZOOM = canvasZoomSteps[0];
+export const MAX_CANVAS_ZOOM = canvasZoomSteps[canvasZoomSteps.length - 1];
 
 export interface CanvasOptions {
   /**
@@ -39,7 +44,7 @@ export const DEFAULT_CANVAS_OPTIONS: CanvasOptions = {
 };
 const DEFAULT_CANVAS_ZOOM = 0.9;
 export const clampCanvasZoom = (value: number): number =>
-  Math.min(canvasZoomSteps[canvasZoomSteps.length - 1], Math.max(canvasZoomSteps[0], value));
+  Math.min(MAX_CANVAS_ZOOM, Math.max(MIN_CANVAS_ZOOM, value));
 
 // Persisted values are injected via the store's preloaded state
 // (store/preloadedState.ts); persistence and the file-watcher IPC happen in

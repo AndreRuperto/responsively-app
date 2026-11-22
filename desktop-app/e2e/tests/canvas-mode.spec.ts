@@ -127,6 +127,22 @@ test.describe('Canvas mode', () => {
     await app.page.locator('[data-testid="zoom-out"]').click();
     await expect(zoomLevel).toHaveText('90%');
 
+    // The canvas goes past the old 125% cap up to 200%, where + disables.
+    const zoomIn = app.page.locator('[data-testid="zoom-in"]');
+    for (const step of ['100%', '110%', '125%', '150%', '175%', '200%']) {
+      await zoomIn.click();
+      await expect(zoomLevel).toHaveText(step);
+    }
+    await expect(zoomIn).toBeDisabled();
+    await expect
+      .poll(() =>
+        app.page.locator('[data-testid="canvas-world"]').evaluate((el) => el.style.transform)
+      )
+      .toContain('scale(2)');
+    await app.page.locator('button[title="Reset view"]').click();
+    await expect(zoomLevel).toHaveText('90%');
+    await expect(zoomIn).toBeEnabled();
+
     // Leaving canvas restores the device zoom readout.
     await app.page.locator('[data-testid="layout-COLUMN"]').click();
     await expect(zoomLevel).toHaveText(deviceZoomText);

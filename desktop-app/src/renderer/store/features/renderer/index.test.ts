@@ -84,9 +84,13 @@ describe('renderer slice', () => {
     state = reducer(state, canvasZoomIn());
     expect(state.canvasZoom).toBe(1);
 
+    // Past the old 1.25 cap, up to the same 2x as the grid layouts.
     state = reducer(state, setCanvasZoom(1.25));
     state = reducer(state, canvasZoomIn());
-    expect(state.canvasZoom).toBe(1.25);
+    expect(state.canvasZoom).toBe(1.5);
+    state = reducer(state, setCanvasZoom(2));
+    state = reducer(state, canvasZoomIn());
+    expect(state.canvasZoom).toBe(2);
 
     state = reducer(state, setCanvasZoom(0.25));
     state = reducer(state, canvasZoomOut());
@@ -94,7 +98,7 @@ describe('renderer slice', () => {
   });
 
   it('setCanvasZoom clamps out-of-range values', () => {
-    expect(reducer(undefined, setCanvasZoom(9)).canvasZoom).toBe(1.25);
+    expect(reducer(undefined, setCanvasZoom(9)).canvasZoom).toBe(2);
     expect(reducer(undefined, setCanvasZoom(0)).canvasZoom).toBe(0.25);
   });
 

@@ -14,6 +14,8 @@ import {selectActiveSuite} from 'renderer/store/features/device-manager';
 import {
   canvasZoomIn,
   canvasZoomOut,
+  MAX_CANVAS_ZOOM,
+  MIN_CANVAS_ZOOM,
   selectCanvasZoom,
   selectLayout,
   selectNotifications,
@@ -21,6 +23,7 @@ import {
   setLayout,
   zoomIn,
   zoomOut,
+  zoomSteps,
 } from 'renderer/store/features/renderer';
 import {
   selectAnnouncements,
@@ -61,6 +64,11 @@ const StatusBar = () => {
     ((notifications?.length ?? 0) > 0 && Boolean(hasNewNotifications));
 
   // In canvas mode the stepper drives the world zoom instead of device scale.
+  // At either end the matching button disables, so a dead click reads as
+  // "this is the limit" rather than as a frozen control.
+  const zoomValue = isCanvas ? canvasZoom : zoomfactor;
+  const atMaxZoom = zoomValue >= (isCanvas ? MAX_CANVAS_ZOOM : zoomSteps[zoomSteps.length - 1]);
+  const atMinZoom = zoomValue <= (isCanvas ? MIN_CANVAS_ZOOM : zoomSteps[0]);
   const onZoomIn = useCallback(
     () => dispatch(isCanvas ? canvasZoomIn() : zoomIn()),
     [dispatch, isCanvas]
@@ -142,7 +150,8 @@ const StatusBar = () => {
           aria-label="Zoom out"
           data-testid="zoom-out"
           onClick={onZoomOut}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+          disabled={atMinZoom}
+          className="flex h-6 w-6 items-center justify-center rounded-md text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-35"
         >
           <span className="pointer-events-none contents">
             <Icon icon="lucide:minus" />
@@ -152,7 +161,7 @@ const StatusBar = () => {
           data-testid="zoom-level"
           className="w-11 text-center font-mono text-xs font-medium text-fg"
         >
-          {Math.ceil((isCanvas ? canvasZoom : zoomfactor) * 100)}%
+          {Math.round(zoomValue * 100)}%
         </span>
         <button
           type="button"
@@ -160,7 +169,8 @@ const StatusBar = () => {
           aria-label="Zoom in"
           data-testid="zoom-in"
           onClick={onZoomIn}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+          disabled={atMaxZoom}
+          className="flex h-6 w-6 items-center justify-center rounded-md text-[15px] text-muted transition-colors hover:bg-hover hover:text-fg focus:outline-none focus-visible:ring-1 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-35"
         >
           <span className="pointer-events-none contents">
             <Icon icon="lucide:plus" />

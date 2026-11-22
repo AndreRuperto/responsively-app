@@ -153,8 +153,8 @@ test.describe('Zoom Controls', () => {
     const displayedPercent = parseInt(displayedText, 10);
 
     // data-scale-factor * 100 should equal the displayed percentage
-    // Math.ceil is used in the component: Math.ceil(zoomfactor * 100)
-    expect(Math.ceil(dataScale * 100)).toBe(displayedPercent);
+    // The component rounds: Math.round(zoomfactor * 100) (ceil showed 1.1 as 111%)
+    expect(Math.round(dataScale * 100)).toBe(displayedPercent);
   });
 
   test('zoom in then zoom out returns to the original scale', async ({app}) => {
@@ -200,11 +200,13 @@ test.describe('Zoom Controls', () => {
   test('zoom cannot exceed maximum (200%)', async ({app}) => {
     await app.dismissModals();
 
-    // Click + repeatedly until we hit the cap
-    for (let i = 0; i < 15; i++) {
-      await app.page.locator('[data-testid="zoom-in"]').click();
-      await app.page.waitForTimeout(100);
+    // Click + until it disables at the cap.
+    const zoomIn = app.page.locator('[data-testid="zoom-in"]');
+    for (let i = 0; i < 15 && (await zoomIn.isEnabled()); i++) {
+      await zoomIn.click();
     }
+    await expect(zoomIn).toBeDisabled();
+    await expect(app.page.locator('[data-testid="zoom-level"]')).toHaveText('200%');
 
     const scale = await getDataScaleFactor(app.firstWebview);
     expect(scale).toBeLessThanOrEqual(2.0);
@@ -219,11 +221,13 @@ test.describe('Zoom Controls', () => {
   test('zoom cannot go below minimum (25%)', async ({app}) => {
     await app.dismissModals();
 
-    // Click - repeatedly until we hit the floor
-    for (let i = 0; i < 15; i++) {
-      await app.page.locator('[data-testid="zoom-out"]').click();
-      await app.page.waitForTimeout(100);
+    // Click - until it disables at the floor.
+    const zoomOut = app.page.locator('[data-testid="zoom-out"]');
+    for (let i = 0; i < 15 && (await zoomOut.isEnabled()); i++) {
+      await zoomOut.click();
     }
+    await expect(zoomOut).toBeDisabled();
+    await expect(app.page.locator('[data-testid="zoom-level"]')).toHaveText('25%');
 
     const scale = await getDataScaleFactor(app.firstWebview);
     expect(scale).toBeGreaterThanOrEqual(0.25);
